@@ -335,6 +335,7 @@ true
                     cx = (x1 + x2) // 2
                     h = y2 - y1
                     wake_parts.append(f"uitest uiInput swipe {cx} {int(y1 + h * 0.92)} {cx} {int(y1 + h * 0.15)} 1200")
+            wake_parts.append("aa force-stop com.huawei.hmos.superhub 2>/dev/null || true")
             wake_parts.append("sleep 1.0")
             self.shell("; ".join(wake_parts), timeout=25)
 
@@ -347,7 +348,12 @@ true
     def reset_app(self, bundle: str) -> None:
         """Force-stop and clear target app data; reject non-zero rc OR failure text."""
         b = shlex.quote(bundle)
-        rc, out = self.shell(f"aa force-stop {b} && bm clean -n {b} -d", timeout=25)
+        rc, out = self.shell(
+            f"(aa force-stop com.huawei.hmos.superhub 2>/dev/null || true); "
+            f"(aa force-stop com.huawei.hmos.inputmethod 2>/dev/null || true); "
+            f"aa force-stop {b} && bm clean -n {b} -d",
+            timeout=25,
+        )
         low = out.lower()
         has_err = "error:" in low or "fail" in low
         if rc != 0 or has_err or "clean bundle data files successfully" not in low:
@@ -355,7 +361,11 @@ true
 
     def start_ability_checked(self, bundle: str, ability: str) -> bool:
         for _ in range(3):
-            rc, out = self.shell(f"aa start -b {shlex.quote(bundle)} -a {shlex.quote(ability)}", timeout=20)
+            rc, out = self.shell(
+                f"(aa force-stop com.huawei.hmos.superhub 2>/dev/null || true); "
+                f"aa start -b {shlex.quote(bundle)} -a {shlex.quote(ability)}",
+                timeout=20,
+            )
             if rc == 0 and "start ability successfully" in out:
                 return True
             self.wake_and_unlock()
@@ -423,7 +433,11 @@ true
         *,
         include_pending_headers: bool = False,
     ) -> tuple[bool, dict[str, str]]:
-        rc, out = self.shell("hilog -x -L E -T AppKit", timeout=20)
+        tmp = f"/data/local/tmp/hdk_appkit_{os.getpid()}.tmp"
+        rc, out = self.shell(
+            f"hilog -x -L E -T AppKit > {tmp} && (grep -F {shlex.quote('/' + bundle)} {tmp} || true)",
+            timeout=20,
+        )
         if rc != 0:
             self.faultlog_list_errors += 1
             if strict:
@@ -798,6 +812,7 @@ true
     def text_cmd(text: str) -> str:
         chunks = re.findall(r"[0-9]+|[^0-9]+", text) or [text]
         parts = [f"uitest uiInput text {shlex.quote(c)} && uitest uiInput keyEvent 2054" for c in chunks]
+        parts.append("(aa force-stop com.huawei.hmos.inputmethod >/dev/null 2>&1 || true)")
         return " && ".join(parts)
 
     @staticmethod
