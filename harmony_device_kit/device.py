@@ -534,11 +534,12 @@ class HarmonyDevice:
         *,
         clear_hilog: bool = False,
         skip_data_clean: bool = False,
+        mark_start: bool = True,
     ) -> None:
-        """Stop app and remove target-scoped faultlogs (exact bundle boundary delimiters).
+        """Stop app, remove target-scoped faultlogs (exact bundle boundary delimiters), and mark run start.
 
-        On non-root real devices, `/data/log/faultlog/faultlogger` deletion silently no-ops
-        and `skip_data_clean=True` can be used to preserve commercial app login state.
+        Automatically invokes `mark_run_start(bundle_name)` when `mark_start=True` so stale
+        faultlogs or hilogs from prior runs can never be misattributed to the new trial.
         """
         if not bundle_name or not bundle_name.strip():
             raise ValueError("bundle_name must be non-empty before cleaning app state or faultlogs")
@@ -554,6 +555,8 @@ class HarmonyDevice:
             f"{clean_data}{hilog_part}true",
             timeout=25,
         )
+        if mark_start:
+            self.mark_run_start(bundle_name)
 
     def mark_run_start(self, bundle_name: str = "") -> str:
         """Record a run-start millisecond timestamp and marker file to ignore stale crashes/hilogs."""
@@ -719,13 +722,36 @@ class HarmonyDevice:
                     return True, "", None
         return True, "", None
 
-    def list_faultlogs(self, bundle_name: str = "") -> list[str]:
-        rc, out = self.shell("ls -1 /data/log/faultlog/faultlogger/ 2>/dev/null || true", timeout=15)
+    @staticmethod
+    def _matches_bundle_faultlog(filename: str, bundle_name: str) -> bool:
+        """Return True iff `filename` belongs to `bundle_name` with exact boundary delimiters."""
+        if not bundle_name:
+            return True
+        return (
+            f"-{bundle_name}-" in filename
+            or f"_{bundle_name}_" in filename
+            or filename.endswith(f"-{bundle_name}")
+            or filename.endswith(f"-{bundle_name}.log")
+            or filename.endswith(f"-{bundle_name}.txt")
+        )
+
+    def list_faultlogs(self, bundle_name: str = "", only_since_run_start: bool = True) -> list[str]:
+        """List faultlogger files matching `bundle_name` (exact boundary + optional run-start freshness)."""
+        mark_file = f"/data/local/tmp/.hdk_mark_{self._run_marker}" if (only_since_run_start and self._run_marker) else ""
+        if mark_file:
+            cmd = (
+                f"for f in /data/log/faultlog/faultlogger/*; do "
+                f"[ -f \"$f\" ] || continue; [ \"$f\" -nt {shlex.quote(mark_file)} ] || continue; "
+                f"basename \"$f\"; done 2>/dev/null || true"
+            )
+        else:
+            cmd = "ls -1 /data/log/faultlog/faultlogger/ 2>/dev/null || true"
+        rc, out = self.shell(cmd, timeout=15)
         if rc != 0 or not out:
             return []
         files = [line.strip() for line in out.splitlines() if line.strip()]
         if bundle_name:
-            files = [f for f in files if bundle_name in f]
+            files = [f for f in files if self._matches_bundle_faultlog(f, bundle_name)]
         return sorted(files)
 
     def read_faultlog(self, filename: str) -> str:
@@ -742,17 +768,32 @@ class HarmonyDevice:
         )
         return filter_hilog_crash_lines(out, bundle_name=bundle_name, start_ts=self._run_start_ts)
 
-    def read_hilog_matching(self, pattern: str, max_lines: int = 0) -> tuple[bool, list[str]]:
-        """Read hilog lines matching a literal `pattern`, returning `(read_ok, lines)`."""
-        tail_part = f" | tail -n {max_lines}" if max_lines > 0 else ""
+    def read_hilog_matching(
+        self,
+        pattern: str,
+        max_lines: int = 0,
+        since_run_start: bool = True,
+    ) -> tuple[bool, list[str]]:
+        """Read hilog lines matching a literal `pattern`, optionally filtered by run-start timestamp."""
         rc, out = self.shell(
             f"hilog -x > /data/local/tmp/_hdk_hilog.tmp "
-            f"&& (grep -F {shlex.quote(pattern)} /data/local/tmp/_hdk_hilog.tmp{tail_part} || true) "
+            f"&& (grep -F {shlex.quote(pattern)} /data/local/tmp/_hdk_hilog.tmp || true) "
             f"&& echo __HDK_HILOG_OK__",
             timeout=15,
         )
         ok = rc == 0 and "__HDK_HILOG_OK__" in out
-        lines = [ln for ln in out.splitlines() if pattern in ln]
+        start_ts = self._run_start_ts if since_run_start else ""
+        lines: list[str] = []
+        for ln in out.splitlines():
+            if pattern not in ln:
+                continue
+            if start_ts:
+                parts = ln.split(None, 2)
+                if len(parts) >= 2 and f"{parts[0]} {parts[1]}" < start_ts:
+                    continue
+            lines.append(ln)
+        if max_lines > 0:
+            lines = lines[-max_lines:]
         return ok, lines
 
     def probe_tracing_capabilities(self) -> dict[str, bool]:

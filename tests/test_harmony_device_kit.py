@@ -59,6 +59,20 @@ def test_crash_parser_and_matcher() -> None:
     assert is_target_crash_reproduced("exact_frame_and_error") is True
     assert is_target_crash_reproduced("error_name_only") is False
 
+    # Reject false-positive lower-frame match and tiny-substring message match
+    lower_only = parse_harmony_crash(
+        "Error name: RangeError\nError message: id\nStacktrace:\n"
+        "    at otherFunc (Other.ets:10:1)\n"
+        "    at submitOrder (entry/src/main/ets/pages/PayPage.ets:88:12)\n"
+    )
+    assert lower_only is not None
+    assert match_expected_crash(lower_only, expected) == "error_name_only"
+
+
+def test_faultlog_exact_bundle_boundary() -> None:
+    assert HarmonyDevice._matches_bundle_faultlog("jscrash-com.example.app-20261128.log", "com.example.app") is True
+    assert HarmonyDevice._matches_bundle_faultlog("jscrash-com.example.app.beta-20261128.log", "com.example.app") is False
+
 
 def test_layout_helpers_prune_foreign_and_find_system_dialog() -> None:
     layout = {

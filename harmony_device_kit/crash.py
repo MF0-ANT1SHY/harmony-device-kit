@@ -121,20 +121,21 @@ def match_expected_crash(observed: CrashRecord, expected_trace: str) -> str:
     if not name_ok:
         return "mismatch"
 
+    # Strict top-frame comparison: match the observed TOP frame (index 0), not an arbitrary lower frame
     frame_ok = False
     if exp.top_frame and observed.stack_frames:
         exp_func, exp_file = _parse_frame_identity(exp.top_frame)
-        for f in observed.stack_frames:
-            obs_func, obs_file = _parse_frame_identity(f)
-            if exp_func and obs_func == exp_func:
-                if not exp_file or obs_file == exp_file:
-                    frame_ok = True
-                    break
+        obs_func, obs_file = _parse_frame_identity(observed.stack_frames[0])
+        if exp_func and obs_func == exp_func:
+            if not exp_file or obs_file == exp_file:
+                frame_ok = True
 
+    # Strict error message match: require exact equality or substantial overlap (>= 16 chars)
     obs_msg = observed.error_message.strip().lower()
     exp_msg = exp.error_message.strip().lower()
     msg_ok = bool(exp_msg) and bool(obs_msg) and (
-        exp_msg[:32] in obs_msg or obs_msg[:32] in exp_msg
+        obs_msg == exp_msg
+        or (len(exp_msg) >= 16 and len(obs_msg) >= 16 and (exp_msg[:32] in obs_msg or obs_msg[:32] in exp_msg))
     )
 
     if frame_ok and name_ok:
