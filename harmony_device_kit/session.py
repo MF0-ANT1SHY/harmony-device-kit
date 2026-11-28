@@ -452,11 +452,11 @@ true
         if self._crash_source == "files":
             return files
         if self._faultlog_dir_exists is False:
-            if strict:
-                self._crash_source = "hilog"
-            _, hilog_map = self._read_hilog_appkit_crashes_checked(
+            ok, hilog_map = self._read_hilog_appkit_crashes_checked(
                 bundle, strict=strict, include_pending_headers=strict
             )
+            if strict and ok:
+                self._crash_source = "hilog"
             return sorted(hilog_map.keys())
         if strict:
             self._crash_source = "files"
