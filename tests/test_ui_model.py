@@ -88,3 +88,21 @@ def test_strict_text_only_identity_requires_no_id():
     )
     query = WidgetQuery(text="Save", widget_type="Button", page="pages/A")
     assert resolve_query(query, screen, strict=True).widget_id == ""
+
+
+def test_strict_id_selector_requires_matching_label_presence():
+    from harmony_device_kit.ui_model import Screen, Widget
+
+    screen = Screen(
+        page="pages/A",
+        widgets=[
+            Widget("Button", "same", "Save", "", (0, 0, 10, 10), clickable=True),
+            Widget("Button", "same", "", "", (0, 20, 10, 30), clickable=True),
+        ],
+        bundle_name="b",
+        observed_bundle="b",
+    )
+    labeled = WidgetQuery(widget_id="same", widget_type="Button", text="Save")
+    unlabeled = WidgetQuery(widget_id="same", widget_type="Button")
+    assert resolve_query(labeled, screen, strict=True).text == "Save"
+    assert resolve_query(unlabeled, screen, strict=True).text == ""

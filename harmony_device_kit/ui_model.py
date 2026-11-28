@@ -325,6 +325,11 @@ def _strict_candidates(query: WidgetQuery, candidates: list[Widget]) -> list[Wid
             ]
         if query.text:
             pool = [w for w in pool if _label(w) == query.text]
+        elif not (query.widget_type and query.widget_type in TEXT_INPUT_TYPES):
+            # An id-bearing selector with no label denotes an unlabeled control.
+            # Text inputs are exempt: their value is never identity, so the
+            # selector carries only the id.
+            pool = [w for w in pool if not _label(w)]
         return pool
 
     if query.text:
