@@ -438,7 +438,7 @@ true
             f"(hilog -x -L E -T AppKit > {tmp}; hrc=$?; "
             f'if [ "$hrc" -ne 0 ]; then rm -f {tmp}; exit "$hrc"; fi; '
             f"grep -F {shlex.quote('/' + bundle)} {tmp}; grc=$?; rm -f {tmp}; "
-            f'[ "$grc" -eq 0 ] || [ "$grc" -eq 1 ])',
+            f'if [ "$grc" -eq 0 ] || [ "$grc" -eq 1 ]; then exit 0; else exit "$grc"; fi)',
             timeout=20,
         )
         if rc != 0:
