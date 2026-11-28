@@ -444,6 +444,8 @@ true
         unbaselined source or mix sources.
         """
         files = self._list_faultlog_files(bundle, strict=strict)
+        if self._crash_source == "files":
+            return files
         if self._faultlog_dir_exists is False:
             if strict:
                 self._crash_source = "hilog"
