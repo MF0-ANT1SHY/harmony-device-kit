@@ -106,3 +106,36 @@ def test_strict_id_selector_requires_matching_label_presence():
     unlabeled = WidgetQuery(widget_id="same", widget_type="Button")
     assert resolve_query(labeled, screen, strict=True).text == "Save"
     assert resolve_query(unlabeled, screen, strict=True).text == ""
+
+
+def test_generic_query_matches_labeled_id_bearing_widget():
+    from harmony_device_kit.ui_model import Screen, Widget
+
+    screen = Screen(
+        page="pages/A",
+        widgets=[
+            Widget("Button", "save", "Save", "", (0, 0, 10, 10), clickable=True),
+        ],
+        bundle_name="b",
+        observed_bundle="b",
+    )
+    query = WidgetQuery(widget_type="Button", generic=True)
+    resolved = resolve_query(query, screen, strict=True, interactive_only=True)
+    assert resolved is not None and resolved.widget_id == "save"
+
+
+def test_interactive_filter_ignores_passive_label_collision():
+    from harmony_device_kit.ui_model import Screen, Widget
+
+    screen = Screen(
+        page="pages/A",
+        widgets=[
+            Widget("Text", "", "Help", "", (0, 0, 10, 10)),
+            Widget("Text", "", "Help", "", (0, 20, 10, 30), clickable=True),
+        ],
+        bundle_name="b",
+        observed_bundle="b",
+    )
+    query = WidgetQuery(widget_type="Text", text="Help", occurrence=0)
+    resolved = resolve_query(query, screen, strict=True, interactive_only=True)
+    assert resolved is not None and resolved.clickable

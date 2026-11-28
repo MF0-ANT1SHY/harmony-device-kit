@@ -293,6 +293,9 @@ class WidgetQuery:
     widget_type: str = ""
     page: str = ""
     occurrence: int = 0
+    #: True means "any widget of this component type"; exact identity fields are
+    #: not interpreted as absence constraints.  Used by random atomic events.
+    generic: bool = False
 
 
 def _nth(items: list[Widget], occurrence: int) -> Widget | None:
@@ -361,6 +364,7 @@ def resolve_query(
     enabled_only: bool = False,
     strict: bool = False,
     strict_ids_only: bool = False,
+    interactive_only: bool = False,
 ) -> Widget | None:
     """Resolve a widget query against a live screen.
 
@@ -377,6 +381,18 @@ def resolve_query(
         enabled = [w for w in candidates if w.enabled]
         if enabled:
             candidates = enabled
+    if interactive_only:
+        candidates = [w for w in candidates if w.is_interactive]
+
+    if query.generic:
+        # Random atomic events name only a component type; the first matching
+        # actionable widget is a valid target.
+        pool = candidates
+        if query.widget_type:
+            pool = [
+                w for w in pool if w.widget_type.lower() == query.widget_type.lower()
+            ]
+        return _nth(pool, query.occurrence)
 
     if strict:
         return _nth(_strict_candidates(query, candidates), query.occurrence)
