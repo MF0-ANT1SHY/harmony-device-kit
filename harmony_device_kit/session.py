@@ -116,6 +116,7 @@ true
         self._empty_faultlogs: set[str] = set()
         self._foreign_faultlogs: set[str] = set()
         self._faultlog_dir_exists: bool | None = None
+        self._crash_source: str | None = None
         self.faultlog_list_errors: int = 0
         self.faultlog_read_errors: int = 0
         self._helper_installed: bool = False
@@ -431,13 +432,22 @@ true
 
     def list_fatal_faultlogs(self, bundle: str, strict: bool = False) -> list[str]:
         """List fatal faultlogs for ``bundle`` using ``FAULTLOG_DIR`` exclusively when present,
-        falling back exclusively to OpenHarmony ``AppKit`` ``hilog`` when ``FAULTLOG_DIR`` is absent."""
+        falling back exclusively to OpenHarmony ``AppKit`` ``hilog`` when ``FAULTLOG_DIR`` is absent.
+
+        When ``strict=True`` (baseline initialization), locks ``self._crash_source`` to either
+        ``"files"`` or ``"hilog"`` so mid-run directory state changes can never switch to an
+        unbaselined source or mix sources.
+        """
         files = self._list_faultlog_files(bundle, strict=strict)
         if self._faultlog_dir_exists is False:
+            if strict:
+                self._crash_source = "hilog"
             _, hilog_map = self._read_hilog_appkit_crashes_checked(
                 bundle, strict=strict, include_pending_headers=strict
             )
             return sorted(hilog_map.keys())
+        if strict:
+            self._crash_source = "files"
         return files
 
     def _read_faultlog_checked(self, name: str) -> tuple[bool, str]:
@@ -460,9 +470,22 @@ true
         pending_incomplete: dict[str, CrashInfo] = {}
         finalize_rechecked = False
         while True:
-            listed = [n for n in self._list_faultlog_files(bundle, strict=False) if n not in known]
-            pending_files = {n for n in self._pending_faultlogs if n not in known and not n.startswith("hilog-jscrash-")}
-            pending_hilog = {n for n in self._pending_faultlogs if n not in known and n.startswith("hilog-jscrash-")}
+            use_hilog = self._crash_source == "hilog"
+            use_files = self._crash_source != "hilog"
+            listed = [n for n in self._list_faultlog_files(bundle, strict=False) if n not in known] if use_files else []
+            if self._crash_source is None and self._faultlog_dir_exists is False:
+                use_hilog = True
+                use_files = False
+            pending_files = (
+                {n for n in self._pending_faultlogs if n not in known and not n.startswith("hilog-jscrash-")}
+                if use_files
+                else set()
+            )
+            pending_hilog = (
+                {n for n in self._pending_faultlogs if n not in known and n.startswith("hilog-jscrash-")}
+                if use_hilog
+                else set()
+            )
             names = sorted(set(listed) | pending_files)
             all_stable = True
             for name in names:
@@ -532,7 +555,7 @@ true
                     pending_incomplete[name] = ci
                     all_stable = False
 
-            poll_hilog = (self._faultlog_dir_exists is False) or bool(pending_hilog)
+            poll_hilog = use_hilog
             newly_seen_hilog = False
             if poll_hilog:
                 ok_hilog, hilog_map = self._read_hilog_appkit_crashes_checked(bundle, strict=False)

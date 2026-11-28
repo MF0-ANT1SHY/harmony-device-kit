@@ -365,10 +365,12 @@ def parse_appkit_hilog_crashes(
             blk = {
                 "module": proc_module,
                 "pid": pid,
+                "tid": tid,
                 "ts": ts,
                 "lines": [payload],
                 "has_error_name": False,
                 "has_stack": False,
+                "in_stack": False,
             }
             active[key] = blk
             continue
@@ -376,8 +378,15 @@ def parse_appkit_hilog_crashes(
             continue
         if is_col0 and payload.startswith("Error name:"):
             blk["has_error_name"] = True
+        elif is_col0 and payload.startswith("Error message:"):
+            blk["in_stack"] = False
         elif is_col0 and payload.startswith("Stacktrace:"):
             blk["has_stack"] = True
+            blk["in_stack"] = True
+        elif is_col0 and blk["in_stack"] and payload.startswith(("HybridStack:", "SubmitterStacktrace:", "NativeStack:")):
+            blk["lines"].append(payload)
+            _flush(key)
+            continue
         blk["lines"].append(payload)
 
     for key in list(active.keys()):
@@ -387,7 +396,7 @@ def parse_appkit_hilog_crashes(
     counts: dict[str, int] = {}
     for blk in finished:
         ts_slug = re.sub(r"[^0-9]+", "_", blk["ts"]).strip("_")
-        base_name = f"hilog-jscrash-{blk['module']}-{blk['pid']}-{ts_slug}"
+        base_name = f"hilog-jscrash-{blk['module']}-{blk['pid']}-{blk['tid']}-{ts_slug}"
         idx = counts.get(base_name, 0) + 1
         counts[base_name] = idx
         name = base_name if idx == 1 else f"{base_name}_{idx}"
