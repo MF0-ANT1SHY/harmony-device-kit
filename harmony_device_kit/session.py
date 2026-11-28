@@ -72,9 +72,6 @@ eval "$HDK_ACT" >/dev/null 2>&1
 ACT_RC=$?
 echo __APE_ACT_RC__:$ACT_RC
 sleep $(($HDK_T / 1000)).$(printf %03d $(($HDK_T % 1000)))
-if [ -n "$(pidof com.huawei.hmos.inputmethod 2>/dev/null)" ]; then
-aa force-stop com.huawei.hmos.inputmethod >/dev/null 2>&1 || true
-fi
 PID=$(pidof "$HDK_B")
 if [ -z "$PID" ]; then
 echo __APE_DEAD__
@@ -733,7 +730,6 @@ true
         act = action_cmd or "true"
         return (
             f"({act}) >/dev/null 2>&1; echo __APE_ACT_RC__:$?; sleep {throttle_ms / 1000:.3f}; "
-            f'if [ -n "$(pidof com.huawei.hmos.inputmethod 2>/dev/null)" ]; then aa force-stop com.huawei.hmos.inputmethod >/dev/null 2>&1 || true; fi; '
             f"PID=$(pidof {shlex.quote(bundle)}); "
             f'if [ -z "$PID" ]; then echo __APE_DEAD__; else {self._layout_shell(tmp)}; fi'
         )
