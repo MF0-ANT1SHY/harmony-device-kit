@@ -335,7 +335,7 @@ true
                     cx = (x1 + x2) // 2
                     h = y2 - y1
                     wake_parts.append(f"uitest uiInput swipe {cx} {int(y1 + h * 0.92)} {cx} {int(y1 + h * 0.15)} 1200")
-            wake_parts.append("aa force-stop com.huawei.hmos.superhub 2>/dev/null || true")
+            wake_parts.append("aa force-stop com.huawei.hmos.superhub >/dev/null 2>&1 || true")
             wake_parts.append("sleep 1.0")
             self.shell("; ".join(wake_parts), timeout=25)
 
@@ -349,8 +349,8 @@ true
         """Force-stop and clear target app data; reject non-zero rc OR failure text."""
         b = shlex.quote(bundle)
         rc, out = self.shell(
-            f"(aa force-stop com.huawei.hmos.superhub 2>/dev/null || true); "
-            f"(aa force-stop com.huawei.hmos.inputmethod 2>/dev/null || true); "
+            f"(aa force-stop com.huawei.hmos.superhub >/dev/null 2>&1 || true); "
+            f"(aa force-stop com.huawei.hmos.inputmethod >/dev/null 2>&1 || true); "
             f"aa force-stop {b} && bm clean -n {b} -d",
             timeout=25,
         )
@@ -362,7 +362,7 @@ true
     def start_ability_checked(self, bundle: str, ability: str) -> bool:
         for _ in range(3):
             rc, out = self.shell(
-                f"(aa force-stop com.huawei.hmos.superhub 2>/dev/null || true); "
+                f"(aa force-stop com.huawei.hmos.superhub >/dev/null 2>&1 || true); "
                 f"aa start -b {shlex.quote(bundle)} -a {shlex.quote(ability)}",
                 timeout=20,
             )
@@ -433,9 +433,12 @@ true
         *,
         include_pending_headers: bool = False,
     ) -> tuple[bool, dict[str, str]]:
-        tmp = f"/data/local/tmp/hdk_appkit_{os.getpid()}.tmp"
+        tmp = f"/data/local/tmp/hdk_appkit_{os.getpid()}_{uuid.uuid4().hex[:6]}.tmp"
         rc, out = self.shell(
-            f"hilog -x -L E -T AppKit > {tmp} && (grep -F {shlex.quote('/' + bundle)} {tmp} || true)",
+            f"(hilog -x -L E -T AppKit > {tmp}; hrc=$?; "
+            f'if [ "$hrc" -ne 0 ]; then rm -f {tmp}; exit "$hrc"; fi; '
+            f"grep -F {shlex.quote('/' + bundle)} {tmp}; grc=$?; rm -f {tmp}; "
+            f'[ "$grc" -eq 0 ] || [ "$grc" -eq 1 ])',
             timeout=20,
         )
         if rc != 0:
