@@ -45,6 +45,13 @@ class ReplayDevice(HarmonyDevice):
         self.ime_ready = False
         self.log_clean_ok = False
 
+    # --------------------------------------------------------------- packaging
+    def install_hap(  # type: ignore[override]
+        self, local_hap: Path, timeout_s: float = 300.0, remote_name: str | None = None
+    ) -> tuple[bool, str]:
+        """Install a HAP; the transport layer owns its internal retry/timeout policy."""
+        return super().install_hap(local_hap, remote_name)
+
     # ------------------------------------------------------------------ state
     def pidof_ex(self, bundle_name: str) -> tuple[str, bool]:
         rc, out = self.shell(
