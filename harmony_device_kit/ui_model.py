@@ -366,7 +366,7 @@ def resolve_query(
         if partial:
             return _nth(partial, query.occurrence)
 
-    if strict:
+    if strict and (query.widget_id or query.text):
         return None
     if query.widget_type:
         typed = [
