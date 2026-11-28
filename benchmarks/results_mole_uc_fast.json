@@ -1,0 +1,861 @@
+[
+  {
+    "slug": "ucbrowser",
+    "source_bundle": "com.uc.mobile",
+    "source_app_name": "UC Browser",
+    "bundle_name": "com.molebench.ucbrowser",
+    "emulator": "127.0.0.1:17570",
+    "mode": "event",
+    "seed": 42,
+    "reproduced": false,
+    "steps_taken": 0,
+    "elapsed_s": 0.0,
+    "error": "install failed: TIMEOUT",
+    "asra": {
+      "crash_id": "ucbrowser",
+      "mode": "event",
+      "converged": true,
+      "target_resolution": {
+        "status": "exact",
+        "seeds": [
+          {
+            "func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.triggerRuleCompilerCrash",
+            "stmt_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.triggerRuleCompilerCrash#s1"
+          }
+        ],
+        "diagnostics": [
+          "Resolved at triggerRuleCompilerCrash entry (entry/src/main/ets/pages/RuleCompiler.ets:19:7) -> entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.triggerRuleCompilerCrash:19 (exact)"
+        ]
+      },
+      "target_func_ids": [
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.triggerRuleCompilerCrash"
+      ],
+      "target_stmt_ids": [
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.triggerRuleCompilerCrash#s1"
+      ],
+      "reachable_function_count": 3,
+      "reachable_functions": [
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.build",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L59_3",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.triggerRuleCompilerCrash"
+      ],
+      "necessary_event_count": 6,
+      "irrelevant_callback_count": 9,
+      "unknown_callback_count": 0,
+      "total_ui_callbacks": 15,
+      "total_binding_sites": 15,
+      "classified_irrelevant_ratio": 0.6,
+      "pruning_ratio": 0.6,
+      "analysis_time_s": 0.006625965237617493,
+      "ordered_plan": [
+        {
+          "widget_id": "entry/src/main/ets/pages/Index.ets::w0",
+          "handler_func_id": "entry/src/main/ets/pages/Index.ets::Index.onChange_L22_0",
+          "component_type": "Toggle",
+          "event_name": "onChange",
+          "ui_action": "click",
+          "page_file": "entry/src/main/ets/pages/Index.ets",
+          "line": 19,
+          "text": "",
+          "id_attr": "toggle_strict_adblock",
+          "role": "attr_enabler",
+          "depth": 2,
+          "depends_on": [],
+          "enables_vars": [
+            "field::entry/src/main/ets/pages/Index.ets::Index.strictAdblock"
+          ],
+          "preconditions": [],
+          "cb_start": 583,
+          "cb_end": 658,
+          "body_start": 602,
+          "body_end": 658,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/Index.ets::w1",
+          "handler_func_id": "entry/src/main/ets/pages/Index.ets::Index.onClick_L32_1",
+          "component_type": "Button",
+          "event_name": "onClick",
+          "ui_action": "click",
+          "page_file": "entry/src/main/ets/pages/Index.ets",
+          "line": 27,
+          "text": "Rule Editor",
+          "id_attr": "nav_rule_editor",
+          "role": "route_nav",
+          "depth": 3,
+          "depends_on": [
+            "entry/src/main/ets/pages/Index.ets::w0"
+          ],
+          "enables_vars": [],
+          "preconditions": [
+            {
+              "attr_key": "ENABLED",
+              "var_name": "field::entry/src/main/ets/pages/Index.ets::Index.strictAdblock",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 27,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            }
+          ],
+          "cb_start": 861,
+          "cb_end": 939,
+          "body_start": 867,
+          "body_end": 939,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w0",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L33_0",
+          "component_type": "Button",
+          "event_name": "onClick",
+          "ui_action": "click",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 29,
+          "text": "Open Rule Editor",
+          "id_attr": "open_rule_panel",
+          "role": "attr_enabler",
+          "depth": 3,
+          "depends_on": [
+            "entry/src/main/ets/pages/Index.ets::w1"
+          ],
+          "enables_vars": [
+            "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.showPanel"
+          ],
+          "preconditions": [],
+          "cb_start": 828,
+          "cb_end": 882,
+          "body_start": 834,
+          "body_end": 882,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w1",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onChange_L43_1",
+          "component_type": "TextInput",
+          "event_name": "onChange",
+          "ui_action": "inputText",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 39,
+          "text": "Enter BLOCK_AD",
+          "id_attr": "input_rule_text",
+          "role": "attr_enabler",
+          "depth": 2,
+          "depends_on": [
+            "entry/src/main/ets/pages/Index.ets::w1",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w0"
+          ],
+          "enables_vars": [
+            "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.ruleText"
+          ],
+          "preconditions": [
+            {
+              "attr_key": "RENDER_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.showPanel",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 36,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            }
+          ],
+          "cb_start": 1162,
+          "cb_end": 1233,
+          "body_start": 1181,
+          "body_end": 1233,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w2",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L51_2",
+          "component_type": "Button",
+          "event_name": "onClick",
+          "ui_action": "click",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 46,
+          "text": "Validate Rule",
+          "id_attr": "validate_rule",
+          "role": "attr_enabler",
+          "depth": 1,
+          "depends_on": [
+            "entry/src/main/ets/pages/Index.ets::w1",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w1",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w0"
+          ],
+          "enables_vars": [
+            "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.validated"
+          ],
+          "preconditions": [
+            {
+              "attr_key": "BRANCH_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.ruleText",
+              "op": "===",
+              "value": "BLOCK_AD",
+              "negated": false,
+              "source_line": 10,
+              "disjunctive": false,
+              "value_kind": "string",
+              "is_length": false
+            },
+            {
+              "attr_key": "RENDER_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.showPanel",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 36,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            },
+            {
+              "attr_key": "ENABLED",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.ruleText",
+              "op": ">",
+              "value": "0",
+              "negated": false,
+              "source_line": 46,
+              "disjunctive": false,
+              "value_kind": "number",
+              "is_length": true
+            }
+          ],
+          "cb_start": 1421,
+          "cb_end": 1477,
+          "body_start": 1427,
+          "body_end": 1477,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w3",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L59_3",
+          "component_type": "Button",
+          "event_name": "onClick",
+          "ui_action": "click",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 54,
+          "text": "Compile Ruleset",
+          "id_attr": "compile_ruleset",
+          "role": "crash_trigger",
+          "depth": 0,
+          "depends_on": [
+            "entry/src/main/ets/pages/Index.ets::w1",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w2",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w0",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w1"
+          ],
+          "enables_vars": [],
+          "preconditions": [
+            {
+              "attr_key": "BRANCH_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.ruleText",
+              "op": "===",
+              "value": "BLOCK_AD",
+              "negated": false,
+              "source_line": 18,
+              "disjunctive": false,
+              "value_kind": "string",
+              "is_length": false
+            },
+            {
+              "attr_key": "BRANCH_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.validated",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 18,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            },
+            {
+              "attr_key": "RENDER_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.showPanel",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 36,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            },
+            {
+              "attr_key": "ENABLED",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.ruleText",
+              "op": "===",
+              "value": "BLOCK_AD",
+              "negated": false,
+              "source_line": 54,
+              "disjunctive": false,
+              "value_kind": "string",
+              "is_length": false
+            },
+            {
+              "attr_key": "ENABLED",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.validated",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 54,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            }
+          ],
+          "cb_start": 1691,
+          "cb_end": 1759,
+          "body_start": 1697,
+          "body_end": 1759,
+          "is_block": true,
+          "is_named_ref": false
+        }
+      ],
+      "necessary_events": [
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w3",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L59_3",
+          "component_type": "Button",
+          "event_name": "onClick",
+          "ui_action": "click",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 54,
+          "text": "Compile Ruleset",
+          "id_attr": "compile_ruleset",
+          "role": "crash_trigger",
+          "depth": 0,
+          "depends_on": [
+            "entry/src/main/ets/pages/Index.ets::w1",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w2",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w0",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w1"
+          ],
+          "enables_vars": [],
+          "preconditions": [
+            {
+              "attr_key": "BRANCH_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.ruleText",
+              "op": "===",
+              "value": "BLOCK_AD",
+              "negated": false,
+              "source_line": 18,
+              "disjunctive": false,
+              "value_kind": "string",
+              "is_length": false
+            },
+            {
+              "attr_key": "BRANCH_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.validated",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 18,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            },
+            {
+              "attr_key": "RENDER_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.showPanel",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 36,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            },
+            {
+              "attr_key": "ENABLED",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.ruleText",
+              "op": "===",
+              "value": "BLOCK_AD",
+              "negated": false,
+              "source_line": 54,
+              "disjunctive": false,
+              "value_kind": "string",
+              "is_length": false
+            },
+            {
+              "attr_key": "ENABLED",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.validated",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 54,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            }
+          ],
+          "cb_start": 1691,
+          "cb_end": 1759,
+          "body_start": 1697,
+          "body_end": 1759,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/Index.ets::w1",
+          "handler_func_id": "entry/src/main/ets/pages/Index.ets::Index.onClick_L32_1",
+          "component_type": "Button",
+          "event_name": "onClick",
+          "ui_action": "click",
+          "page_file": "entry/src/main/ets/pages/Index.ets",
+          "line": 27,
+          "text": "Rule Editor",
+          "id_attr": "nav_rule_editor",
+          "role": "route_nav",
+          "depth": 3,
+          "depends_on": [
+            "entry/src/main/ets/pages/Index.ets::w0"
+          ],
+          "enables_vars": [],
+          "preconditions": [
+            {
+              "attr_key": "ENABLED",
+              "var_name": "field::entry/src/main/ets/pages/Index.ets::Index.strictAdblock",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 27,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            }
+          ],
+          "cb_start": 861,
+          "cb_end": 939,
+          "body_start": 867,
+          "body_end": 939,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w2",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L51_2",
+          "component_type": "Button",
+          "event_name": "onClick",
+          "ui_action": "click",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 46,
+          "text": "Validate Rule",
+          "id_attr": "validate_rule",
+          "role": "attr_enabler",
+          "depth": 1,
+          "depends_on": [
+            "entry/src/main/ets/pages/Index.ets::w1",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w1",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w0"
+          ],
+          "enables_vars": [
+            "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.validated"
+          ],
+          "preconditions": [
+            {
+              "attr_key": "BRANCH_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.ruleText",
+              "op": "===",
+              "value": "BLOCK_AD",
+              "negated": false,
+              "source_line": 10,
+              "disjunctive": false,
+              "value_kind": "string",
+              "is_length": false
+            },
+            {
+              "attr_key": "RENDER_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.showPanel",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 36,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            },
+            {
+              "attr_key": "ENABLED",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.ruleText",
+              "op": ">",
+              "value": "0",
+              "negated": false,
+              "source_line": 46,
+              "disjunctive": false,
+              "value_kind": "number",
+              "is_length": true
+            }
+          ],
+          "cb_start": 1421,
+          "cb_end": 1477,
+          "body_start": 1427,
+          "body_end": 1477,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w0",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L33_0",
+          "component_type": "Button",
+          "event_name": "onClick",
+          "ui_action": "click",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 29,
+          "text": "Open Rule Editor",
+          "id_attr": "open_rule_panel",
+          "role": "attr_enabler",
+          "depth": 3,
+          "depends_on": [
+            "entry/src/main/ets/pages/Index.ets::w1"
+          ],
+          "enables_vars": [
+            "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.showPanel"
+          ],
+          "preconditions": [],
+          "cb_start": 828,
+          "cb_end": 882,
+          "body_start": 834,
+          "body_end": 882,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w1",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onChange_L43_1",
+          "component_type": "TextInput",
+          "event_name": "onChange",
+          "ui_action": "inputText",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 39,
+          "text": "Enter BLOCK_AD",
+          "id_attr": "input_rule_text",
+          "role": "attr_enabler",
+          "depth": 2,
+          "depends_on": [
+            "entry/src/main/ets/pages/Index.ets::w1",
+            "entry/src/main/ets/pages/RuleCompiler.ets::w0"
+          ],
+          "enables_vars": [
+            "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.ruleText"
+          ],
+          "preconditions": [
+            {
+              "attr_key": "RENDER_COND",
+              "var_name": "field::entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.showPanel",
+              "op": "truthy",
+              "value": "true",
+              "negated": false,
+              "source_line": 36,
+              "disjunctive": false,
+              "value_kind": "boolean",
+              "is_length": false
+            }
+          ],
+          "cb_start": 1162,
+          "cb_end": 1233,
+          "body_start": 1181,
+          "body_end": 1233,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/Index.ets::w0",
+          "handler_func_id": "entry/src/main/ets/pages/Index.ets::Index.onChange_L22_0",
+          "component_type": "Toggle",
+          "event_name": "onChange",
+          "ui_action": "click",
+          "page_file": "entry/src/main/ets/pages/Index.ets",
+          "line": 19,
+          "text": "",
+          "id_attr": "toggle_strict_adblock",
+          "role": "attr_enabler",
+          "depth": 2,
+          "depends_on": [],
+          "enables_vars": [
+            "field::entry/src/main/ets/pages/Index.ets::Index.strictAdblock"
+          ],
+          "preconditions": [],
+          "cb_start": 583,
+          "cb_end": 658,
+          "body_start": 602,
+          "body_end": 658,
+          "is_block": true,
+          "is_named_ref": false
+        }
+      ],
+      "irrelevant_callbacks": [
+        "entry/src/main/ets/pages/Index.ets::Index.onClick_L40_2",
+        "entry/src/main/ets/pages/Index.ets::Index.onClick_L47_3",
+        "entry/src/main/ets/pages/Index.ets::Index.onClick_L57_4",
+        "entry/src/main/ets/pages/Index.ets::Index.onClick_L64_5",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L102_8",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L68_4",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L75_5",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L85_6",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L92_7"
+      ],
+      "unknown_callbacks": [],
+      "all_ui_callbacks": [
+        "entry/src/main/ets/pages/Index.ets::Index.onChange_L22_0",
+        "entry/src/main/ets/pages/Index.ets::Index.onClick_L32_1",
+        "entry/src/main/ets/pages/Index.ets::Index.onClick_L40_2",
+        "entry/src/main/ets/pages/Index.ets::Index.onClick_L47_3",
+        "entry/src/main/ets/pages/Index.ets::Index.onClick_L57_4",
+        "entry/src/main/ets/pages/Index.ets::Index.onClick_L64_5",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onChange_L43_1",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L102_8",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L33_0",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L51_2",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L59_3",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L68_4",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L75_5",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L85_6",
+        "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L92_7"
+      ],
+      "irrelevant_sites": [
+        {
+          "widget_id": "entry/src/main/ets/pages/Index.ets::w2",
+          "handler_func_id": "entry/src/main/ets/pages/Index.ets::Index.onClick_L40_2",
+          "page_file": "entry/src/main/ets/pages/Index.ets",
+          "event_name": "onClick",
+          "line": 36,
+          "cb_start": 1111,
+          "cb_end": 1169,
+          "body_start": 1117,
+          "body_end": 1169,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/Index.ets::w3",
+          "handler_func_id": "entry/src/main/ets/pages/Index.ets::Index.onClick_L47_3",
+          "page_file": "entry/src/main/ets/pages/Index.ets",
+          "event_name": "onClick",
+          "line": 43,
+          "cb_start": 1313,
+          "cb_end": 1371,
+          "body_start": 1319,
+          "body_end": 1371,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/Index.ets::w4",
+          "handler_func_id": "entry/src/main/ets/pages/Index.ets::Index.onClick_L57_4",
+          "page_file": "entry/src/main/ets/pages/Index.ets",
+          "event_name": "onClick",
+          "line": 53,
+          "cb_start": 1578,
+          "cb_end": 1636,
+          "body_start": 1584,
+          "body_end": 1636,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/Index.ets::w5",
+          "handler_func_id": "entry/src/main/ets/pages/Index.ets::Index.onClick_L64_5",
+          "page_file": "entry/src/main/ets/pages/Index.ets",
+          "event_name": "onClick",
+          "line": 60,
+          "cb_start": 1788,
+          "cb_end": 1846,
+          "body_start": 1794,
+          "body_end": 1846,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w4",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L68_4",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "event_name": "onClick",
+          "line": 64,
+          "cb_start": 1942,
+          "cb_end": 2000,
+          "body_start": 1948,
+          "body_end": 2000,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w5",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L75_5",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "event_name": "onClick",
+          "line": 71,
+          "cb_start": 2145,
+          "cb_end": 2203,
+          "body_start": 2151,
+          "body_end": 2203,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w6",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L85_6",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "event_name": "onClick",
+          "line": 81,
+          "cb_start": 2407,
+          "cb_end": 2465,
+          "body_start": 2413,
+          "body_end": 2465,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w7",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L92_7",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "event_name": "onClick",
+          "line": 88,
+          "cb_start": 2607,
+          "cb_end": 2665,
+          "body_start": 2613,
+          "body_end": 2665,
+          "is_block": true,
+          "is_named_ref": false
+        },
+        {
+          "widget_id": "entry/src/main/ets/pages/RuleCompiler.ets::w8",
+          "handler_func_id": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L102_8",
+          "page_file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "event_name": "onClick",
+          "line": 98,
+          "cb_start": 2866,
+          "cb_end": 2924,
+          "body_start": 2872,
+          "body_end": 2924,
+          "is_block": true,
+          "is_named_ref": false
+        }
+      ]
+    },
+    "inst_report": {
+      "mode": "event",
+      "files_modified": 2,
+      "necessary_instrumented": 6,
+      "irrelevant_pruned": 9,
+      "matched": 15,
+      "missed": 0,
+      "ambiguous": 0,
+      "actually_edited": 15,
+      "details": [
+        {
+          "file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 102,
+          "action": "pruned",
+          "id": "entry/src/main/ets/pages/RuleCompiler.ets::w8",
+          "handler": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L102_8"
+        },
+        {
+          "file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 92,
+          "action": "pruned",
+          "id": "entry/src/main/ets/pages/RuleCompiler.ets::w7",
+          "handler": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L92_7"
+        },
+        {
+          "file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 85,
+          "action": "pruned",
+          "id": "entry/src/main/ets/pages/RuleCompiler.ets::w6",
+          "handler": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L85_6"
+        },
+        {
+          "file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 75,
+          "action": "pruned",
+          "id": "entry/src/main/ets/pages/RuleCompiler.ets::w5",
+          "handler": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L75_5"
+        },
+        {
+          "file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 68,
+          "action": "pruned",
+          "id": "entry/src/main/ets/pages/RuleCompiler.ets::w4",
+          "handler": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L68_4"
+        },
+        {
+          "file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 59,
+          "action": "necessary",
+          "id": "entry/src/main/ets/pages/RuleCompiler.ets::w3",
+          "handler": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L59_3"
+        },
+        {
+          "file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 51,
+          "action": "necessary",
+          "id": "entry/src/main/ets/pages/RuleCompiler.ets::w2",
+          "handler": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L51_2"
+        },
+        {
+          "file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 43,
+          "action": "necessary",
+          "id": "entry/src/main/ets/pages/RuleCompiler.ets::w1",
+          "handler": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onChange_L43_1"
+        },
+        {
+          "file": "entry/src/main/ets/pages/RuleCompiler.ets",
+          "line": 33,
+          "action": "necessary",
+          "id": "entry/src/main/ets/pages/RuleCompiler.ets::w0",
+          "handler": "entry/src/main/ets/pages/RuleCompiler.ets::RuleCompiler.onClick_L33_0"
+        },
+        {
+          "file": "entry/src/main/ets/pages/Index.ets",
+          "line": 64,
+          "action": "pruned",
+          "id": "entry/src/main/ets/pages/Index.ets::w5",
+          "handler": "entry/src/main/ets/pages/Index.ets::Index.onClick_L64_5"
+        },
+        {
+          "file": "entry/src/main/ets/pages/Index.ets",
+          "line": 57,
+          "action": "pruned",
+          "id": "entry/src/main/ets/pages/Index.ets::w4",
+          "handler": "entry/src/main/ets/pages/Index.ets::Index.onClick_L57_4"
+        },
+        {
+          "file": "entry/src/main/ets/pages/Index.ets",
+          "line": 47,
+          "action": "pruned",
+          "id": "entry/src/main/ets/pages/Index.ets::w3",
+          "handler": "entry/src/main/ets/pages/Index.ets::Index.onClick_L47_3"
+        },
+        {
+          "file": "entry/src/main/ets/pages/Index.ets",
+          "line": 40,
+          "action": "pruned",
+          "id": "entry/src/main/ets/pages/Index.ets::w2",
+          "handler": "entry/src/main/ets/pages/Index.ets::Index.onClick_L40_2"
+        },
+        {
+          "file": "entry/src/main/ets/pages/Index.ets",
+          "line": 32,
+          "action": "necessary",
+          "id": "entry/src/main/ets/pages/Index.ets::w1",
+          "handler": "entry/src/main/ets/pages/Index.ets::Index.onClick_L32_1"
+        },
+        {
+          "file": "entry/src/main/ets/pages/Index.ets",
+          "line": 22,
+          "action": "necessary",
+          "id": "entry/src/main/ets/pages/Index.ets::w0",
+          "handler": "entry/src/main/ets/pages/Index.ets::Index.onChange_L22_0"
+        }
+      ]
+    }
+  }
+]
