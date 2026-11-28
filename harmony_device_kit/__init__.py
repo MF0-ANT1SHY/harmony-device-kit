@@ -15,6 +15,16 @@ from harmony_device_kit.device import (
     filter_hilog_crash_lines,
     is_tcp_target,
 )
+from harmony_device_kit.faultlog import (
+    FAULTLOG_DIR,
+    CrashInfo,
+    bundle_matches_module,
+    is_hilog_block_closed,
+    normalize_error_name,
+    normalize_stack_frame,
+    parse_appkit_hilog_crashes,
+    parse_faultlog,
+)
 from harmony_device_kit.hap import (
     HapMetadata,
     extract_abc_ascii_strings,
@@ -29,14 +39,30 @@ from harmony_device_kit.layout import (
     parse_bounds,
 )
 from harmony_device_kit.pool import DeviceLease, DevicePool
+from harmony_device_kit.session import (
+    DeviceError,
+    HarmonyTestDevice,
+    discover_hdc_bin,
+)
 
 __all__ = [
     "DEFAULT_REMOTE_HDC",
+    "FAULTLOG_DIR",
     "DeviceCapabilities",
     "probe_capabilities",
+    "DeviceError",
+    "discover_hdc_bin",
     "HarmonyDevice",
+    "HarmonyTestDevice",
     "filter_hilog_crash_lines",
     "is_tcp_target",
+    "CrashInfo",
+    "bundle_matches_module",
+    "is_hilog_block_closed",
+    "normalize_error_name",
+    "normalize_stack_frame",
+    "parse_appkit_hilog_crashes",
+    "parse_faultlog",
     "SYSTEM_DIALOG_BUNDLES",
     "SYSTEM_DISMISS_LABELS",
     "parse_bounds",
