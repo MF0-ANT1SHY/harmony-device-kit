@@ -18,3 +18,18 @@ Fuzzing-algorithm-agnostic HarmonyOS device adaptation layer for both ARM64 KVM 
   - Generic `.hap` `module.json` / `main_pages.json` inspector and Panda `.abc` MUTF-8 ULEB128 string-pool reader.
 - **`harmony_device_kit.pool` (`DevicePool`, `DeviceLease`)**:
   - Parallel device pool with cross-process advisory file locks (`fcntl.flock`) to prevent multi-agent contention on emulators or physical devices.
+
+## Replay adapter (`ReplayDevice`)
+
+`harmony_device_kit.replay.ReplayDevice` is the operation-level contract used by
+Sapienz-style directed testers: boolean action status, one-round-trip observation with
+transport separation, run-scoped crash collection, exact-text entry, installation
+checks and screenshot witnesses. It subclasses the transport `HarmonyDevice`.
+
+`harmony_device_kit.ui_model` supplies the fuzzer-neutral ArkUI model (`Widget`,
+`Screen`, `parse_layout`, `WidgetQuery`, `resolve_query`, coverage tokens). `strict`
+resolution requires every supplied identity field; `strict_ids_only` keeps exact ids
+while allowing the documented label/type fallbacks for regression runs.
+
+`harmony_device_kit.crash.parse_crash_detail` supplies an ordered JS/native trace with
+module-relative frame identity; `ParsedCrash.signature()` is the canonical archive key.

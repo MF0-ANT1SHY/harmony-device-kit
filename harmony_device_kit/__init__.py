@@ -4,9 +4,12 @@ from harmony_device_kit.capabilities import DeviceCapabilities, probe_capabiliti
 from harmony_device_kit.crash import (
     MATCH_QUALITY_RANK,
     CrashRecord,
+    ParsedCrash,
     StackFrame,
     is_target_crash_reproduced,
     match_expected_crash,
+    normalize_frame_path,
+    parse_crash_detail,
     parse_harmony_crash,
 )
 from harmony_device_kit.device import (
@@ -39,6 +42,14 @@ from harmony_device_kit.layout import (
     parse_bounds,
 )
 from harmony_device_kit.pool import DeviceLease, DevicePool
+from harmony_device_kit.replay import ReplayCrash, ReplayDevice
+from harmony_device_kit.ui_model import (
+    Screen,
+    Widget,
+    WidgetQuery,
+    parse_layout,
+    resolve_query,
+)
 from harmony_device_kit.session import (
     DeviceError,
     HarmonyTestDevice,
@@ -71,6 +82,9 @@ __all__ = [
     "find_system_dismiss_center",
     "StackFrame",
     "CrashRecord",
+    "ParsedCrash",
+    "parse_crash_detail",
+    "normalize_frame_path",
     "MATCH_QUALITY_RANK",
     "parse_harmony_crash",
     "match_expected_crash",
@@ -80,4 +94,11 @@ __all__ = [
     "inspect_hap",
     "DeviceLease",
     "DevicePool",
+    "ReplayDevice",
+    "ReplayCrash",
+    "Widget",
+    "Screen",
+    "WidgetQuery",
+    "parse_layout",
+    "resolve_query",
 ]
