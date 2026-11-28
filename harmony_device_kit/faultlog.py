@@ -342,7 +342,7 @@ def parse_appkit_hilog_crashes(
 
     def _flush(key: tuple[str, str, str]) -> None:
         blk = active.pop(key, None)
-        if blk and (include_pending_headers or blk["has_error_name"] or blk["has_stack"]):
+        if blk:
             finished.append(blk)
 
     for raw_ln in raw_hilog.splitlines():
@@ -399,6 +399,8 @@ def parse_appkit_hilog_crashes(
         base_name = f"hilog-jscrash-{blk['module']}-{blk['pid']}-{blk['tid']}-{ts_slug}"
         idx = counts.get(base_name, 0) + 1
         counts[base_name] = idx
+        if not (include_pending_headers or blk["has_error_name"] or blk["has_stack"]):
+            continue
         name = base_name if idx == 1 else f"{base_name}_{idx}"
         header = [
             f"Module name:{blk['module']}",

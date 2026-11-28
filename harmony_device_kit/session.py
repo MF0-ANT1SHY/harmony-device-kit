@@ -398,6 +398,11 @@ true
             return []
         if "__APE_NO_FAULTDIR__" in out:
             self._faultlog_dir_exists = False
+            if self._crash_source == "files":
+                # Already-locked FAULTLOG_DIR disappeared mid-run -> report monitor error
+                self.faultlog_list_errors += 1
+                if strict:
+                    raise DeviceError(f"locked faultlog directory disappeared: {FAULTLOG_DIR}")
             return []
         self._faultlog_dir_exists = True
         res = []
