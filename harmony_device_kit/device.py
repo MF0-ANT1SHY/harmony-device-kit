@@ -605,14 +605,18 @@ class HarmonyDevice:
 
     def dump_layout(self) -> Optional[dict]:
         tmp = "/data/local/tmp/hdk_layout.json"
-        rc, out = self.shell(f"rm -f {tmp}; uitest dumpLayout -p {tmp} >/dev/null 2>&1 && cat {tmp}", timeout=20)
+        rc, out = self.shell(
+            f"rm -f {tmp}; uitest dumpLayout -p {tmp} >/dev/null 2>&1 && [ -s {tmp} ] && cat {tmp} && echo ''",
+            timeout=20,
+        )
         if rc != 0:
             return None
         idx = out.find("{")
-        if idx == -1:
+        jend = out.rfind("}")
+        if idx == -1 or jend <= idx:
             return None
         try:
-            return json.loads(out[idx:])
+            return json.loads(out[idx : jend + 1])
         except json.JSONDecodeError:
             return None
 
