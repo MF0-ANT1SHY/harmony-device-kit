@@ -443,6 +443,11 @@ true
         ``"files"`` or ``"hilog"`` so mid-run directory state changes can never switch to an
         unbaselined source or mix sources.
         """
+        if self._crash_source == "hilog":
+            _, hilog_map = self._read_hilog_appkit_crashes_checked(
+                bundle, strict=strict, include_pending_headers=strict
+            )
+            return sorted(hilog_map.keys())
         files = self._list_faultlog_files(bundle, strict=strict)
         if self._crash_source == "files":
             return files
