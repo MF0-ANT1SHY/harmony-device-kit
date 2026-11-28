@@ -1,4 +1,8 @@
-"""HarmonyOS crash log parser and crash-trace matcher (AppKit / ArkCompiler / faultlogger)."""
+"""HarmonyOS crash log parsers (AppKit / ArkCompiler / faultlogger).
+
+Format facts only: whether an observed crash *reproduces* an expected one, and how match
+qualities are ranked, is the fuzzing tool's oracle policy and lives in the tool, not here.
+"""
 
 from __future__ import annotations
 
@@ -82,88 +86,6 @@ def parse_harmony_crash(raw_log: str, bundle_name: str = "") -> Optional[CrashRe
         stack_frames=frames,
         raw_log=raw_log,
     )
-
-
-def _parse_frame_identity(frame: str) -> tuple[str, str]:
-    """Extract `(exact_function_name, file_basename)` from a stack frame line."""
-    tokens = frame.strip().split()
-    func = tokens[0] if tokens else ""
-    file_base = ""
-    lpar = frame.find("(")
-    rpar = frame.rfind(")")
-    if lpar != -1 and rpar > lpar:
-        inner = frame[lpar + 1 : rpar].strip()
-        path_only = re.sub(r":\d+(?::\d+)?$", "", inner).strip()
-        if re.search(r"\.(?:ets|tsx|ts|jsx|js)$", path_only, re.IGNORECASE):
-            file_base = path_only.replace("\\", "/").rsplit("/", 1)[-1].lower()
-    if not file_base:
-        m = re.search(
-            r"([A-Za-z0-9_.-]+\.(?:ets|tsx|ts|jsx|js))(?::\d+|\)|$|\s)",
-            frame,
-            re.IGNORECASE,
-        )
-        if m:
-            file_base = m.group(1).lower()
-    return func, file_base
-
-
-def match_expected_crash(observed: CrashRecord, expected_trace: str) -> str:
-    """Compare an observed crash against an expected `crash_trace.log`.
-
-    Returns one of:
-    - `exact_frame_and_error`
-    - `error_and_message`
-    - `error_name_only`
-    - `unparseable_expected_trace`
-    - `mismatch`
-    """
-    exp = parse_harmony_crash(expected_trace, bundle_name=observed.bundle_name)
-    if exp is None:
-        return "unparseable_expected_trace"
-
-    name_ok = observed.error_name.lower() == exp.error_name.lower()
-    if not name_ok:
-        return "mismatch"
-
-    # Strict top-frame comparison: match the observed TOP frame (index 0), not an arbitrary lower frame
-    frame_ok = False
-    if exp.top_frame and observed.stack_frames:
-        exp_func, exp_file = _parse_frame_identity(exp.top_frame)
-        obs_func, obs_file = _parse_frame_identity(observed.stack_frames[0])
-        if exp_func and obs_func == exp_func:
-            if not exp_file or obs_file == exp_file:
-                frame_ok = True
-
-    # Strict error message match: require exact equality or substantial overlap (>= 16 chars)
-    obs_msg = observed.error_message.strip().lower()
-    exp_msg = exp.error_message.strip().lower()
-    msg_ok = bool(exp_msg) and bool(obs_msg) and (
-        obs_msg == exp_msg
-        or (len(exp_msg) >= 16 and len(obs_msg) >= 16 and (exp_msg[:32] in obs_msg or obs_msg[:32] in exp_msg))
-    )
-
-    if frame_ok and name_ok:
-        return "exact_frame_and_error"
-    if msg_ok and name_ok:
-        return "error_and_message"
-    return "error_name_only"
-
-
-MATCH_QUALITY_RANK: dict[str, int] = {
-    "none": 0,
-    "unparseable_expected_trace": 1,
-    "mismatch": 2,
-    "crash_observed_different_signature": 2,
-    "error_name_only": 3,
-    "error_and_message": 4,
-    "exact_frame_and_error": 5,
-    "any_crash": 5,
-}
-
-
-def is_target_crash_reproduced(match_quality: str) -> bool:
-    """Only strong signature matches count as reproducing a specified target crash."""
-    return match_quality in ("exact_frame_and_error", "error_and_message")
 
 
 # --------------------------------------------------------------------------- #

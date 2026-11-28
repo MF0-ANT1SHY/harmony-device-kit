@@ -6,13 +6,9 @@ import json
 import zipfile
 from pathlib import Path
 
-from harmony_device_kit.crash import (
-    is_target_crash_reproduced,
-    match_expected_crash,
-    parse_harmony_crash,
-)
+from harmony_device_kit.crash import parse_harmony_crash
 from harmony_device_kit.device import HarmonyDevice, filter_hilog_crash_lines, is_tcp_target
-from harmony_device_kit.hap import extract_abc_ascii_strings, inspect_hap
+from harmony_device_kit.hap import extract_abc_ascii_strings, inspect_hap, iter_abc_strings
 from harmony_device_kit.layout import (
     find_system_dismiss_center,
     iter_layout_nodes,
@@ -44,29 +40,25 @@ def test_filter_hilog_crash_lines_exact_tag_and_timestamp() -> None:
     assert "mentions" not in out
 
 
-def test_crash_parser_and_matcher() -> None:
-    expected = (
+def test_crash_parser_formats() -> None:
+    obs = parse_harmony_crash(
         "Module name: com.molebench.alipay\n"
         "Error name: RangeError\n"
         "Error message: Invalid array length\n"
         "Stacktrace:\n"
         "    at submitOrder (entry/src/main/ets/pages/PayPage.ets:88:12)\n"
-    )
-    obs = parse_harmony_crash(expected)
-    assert obs is not None
-    assert obs.error_name == "RangeError"
-    assert match_expected_crash(obs, expected) == "exact_frame_and_error"
-    assert is_target_crash_reproduced("exact_frame_and_error") is True
-    assert is_target_crash_reproduced("error_name_only") is False
-
-    # Reject false-positive lower-frame match and tiny-substring message match
-    lower_only = parse_harmony_crash(
-        "Error name: RangeError\nError message: id\nStacktrace:\n"
         "    at otherFunc (Other.ets:10:1)\n"
-        "    at submitOrder (entry/src/main/ets/pages/PayPage.ets:88:12)\n"
     )
-    assert lower_only is not None
-    assert match_expected_crash(lower_only, expected) == "error_name_only"
+    assert obs is not None
+    assert obs.bundle_name == "com.molebench.alipay"
+    assert obs.error_name == "RangeError"
+    assert obs.error_message == "Invalid array length"
+    assert obs.top_frame == "submitOrder (entry/src/main/ets/pages/PayPage.ets:88:12)"
+    assert len(obs.stack_frames) == 2
+    # The kit exposes format facts only; match policy is not part of the package.
+    import harmony_device_kit.crash as crash_mod
+    assert not hasattr(crash_mod, "match_expected_crash")
+    assert not hasattr(crash_mod, "MATCH_QUALITY_RANK")
 
 
 def test_faultlog_exact_bundle_boundary() -> None:
@@ -125,7 +117,10 @@ def test_panda_abc_mutf8_length_prefix_and_hap_inspect(tmp_path: Path) -> None:
     assert meta.bundle_name == "com.demo.app"
     assert meta.ability_name == "MainAbility"
     assert meta.pages == ["pages/Index"]
-    assert "VIP_2026" in meta.input_strings
+    # Raw Panda records are exposed without any dictionary policy.
+    assert "VIP_2026" in extracted
+    assert list(iter_abc_strings(hap)) == extracted
+    assert not hasattr(meta, "input_strings") and not hasattr(meta, "valid_texts")
 
 
 def test_device_lease_mutual_exclusion(tmp_path: Path) -> None:

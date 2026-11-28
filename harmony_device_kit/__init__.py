@@ -2,12 +2,9 @@
 
 from harmony_device_kit.capabilities import DeviceCapabilities, probe_capabilities
 from harmony_device_kit.crash import (
-    MATCH_QUALITY_RANK,
     CrashRecord,
     ParsedCrash,
     StackFrame,
-    is_target_crash_reproduced,
-    match_expected_crash,
     normalize_frame_path,
     parse_crash_detail,
     parse_harmony_crash,
@@ -32,6 +29,7 @@ from harmony_device_kit.hap import (
     HapMetadata,
     extract_abc_ascii_strings,
     inspect_hap,
+    iter_abc_strings,
 )
 from harmony_device_kit.layout import (
     SYSTEM_DIALOG_BUNDLES,
@@ -85,13 +83,11 @@ __all__ = [
     "ParsedCrash",
     "parse_crash_detail",
     "normalize_frame_path",
-    "MATCH_QUALITY_RANK",
     "parse_harmony_crash",
-    "match_expected_crash",
-    "is_target_crash_reproduced",
     "HapMetadata",
     "extract_abc_ascii_strings",
     "inspect_hap",
+    "iter_abc_strings",
     "DeviceLease",
     "DevicePool",
     "ReplayDevice",
