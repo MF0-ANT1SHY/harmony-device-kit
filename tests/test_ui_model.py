@@ -54,3 +54,37 @@ def test_ids_mode_rejects_suffix_but_allows_type_fallback():
     screen = parse_layout(_layout(), bundle_name="com.test.app")
     assert resolve_query(WidgetQuery(widget_id="av"), screen, strict_ids_only=True) is None
     assert resolve_query(WidgetQuery(widget_id="save"), screen, strict_ids_only=True) is not None
+
+
+def test_strict_type_only_identity_excludes_labeled_neighbor():
+    from harmony_device_kit.ui_model import Screen, Widget
+
+    screen = Screen(
+        page="pages/A",
+        widgets=[
+            Widget("Button", "", "Save", "", (0, 0, 10, 10), clickable=True),
+            Widget("Button", "", "", "", (0, 20, 10, 30), clickable=True),
+        ],
+        bundle_name="b",
+        observed_bundle="b",
+    )
+    unlabeled = WidgetQuery(widget_type="Button", page="pages/A", occurrence=0)
+    resolved = resolve_query(unlabeled, screen, strict=True)
+    assert resolved is not None and resolved.text == ""
+    assert resolve_query(unlabeled, screen, strict=True).bounds == (0, 20, 10, 30)
+
+
+def test_strict_text_only_identity_requires_no_id():
+    from harmony_device_kit.ui_model import Screen, Widget
+
+    screen = Screen(
+        page="pages/A",
+        widgets=[
+            Widget("Button", "save_id", "Save", "", (0, 0, 10, 10), clickable=True),
+            Widget("Button", "", "Save", "", (0, 20, 10, 30), clickable=True),
+        ],
+        bundle_name="b",
+        observed_bundle="b",
+    )
+    query = WidgetQuery(text="Save", widget_type="Button", page="pages/A")
+    assert resolve_query(query, screen, strict=True).widget_id == ""

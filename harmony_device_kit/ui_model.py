@@ -303,6 +303,52 @@ def _nth(items: list[Widget], occurrence: int) -> Widget | None:
     return items[occurrence]
 
 
+def _label(widget: Widget) -> str:
+    """The stable display identity used by selectors (text wins over description)."""
+    return widget.text or widget.description
+
+
+def _strict_candidates(query: WidgetQuery, candidates: list[Widget]) -> list[Widget]:
+    """Exact identity candidates for paper-mode resolution.
+
+    A selector that omits the id means "this widget has no id".  A selector that
+    omits the label means "this widget has no label" (or, for editable controls,
+    that the label is the mutable value and therefore not part of identity).
+    Occurrence is always counted inside that exact identity class, never across
+    neighbours with a different id or label.
+    """
+    if query.widget_id:
+        pool = [w for w in candidates if w.widget_id == query.widget_id]
+        if query.widget_type:
+            pool = [
+                w for w in pool if w.widget_type.lower() == query.widget_type.lower()
+            ]
+        if query.text:
+            pool = [w for w in pool if _label(w) == query.text]
+        return pool
+
+    if query.text:
+        pool = [w for w in candidates if not w.widget_id]
+        if query.widget_type:
+            pool = [
+                w for w in pool if w.widget_type.lower() == query.widget_type.lower()
+            ]
+        return [w for w in pool if _label(w) == query.text]
+
+    if not query.widget_type:
+        return []
+    pool = [
+        w
+        for w in candidates
+        if not w.widget_id and w.widget_type.lower() == query.widget_type.lower()
+    ]
+    if query.widget_type in TEXT_INPUT_TYPES:
+        # The editable value is not identity; an id-less field is addressed by its
+        # position among the other id-less fields of the same component type.
+        return [w for w in pool if w.is_text_input]
+    return [w for w in pool if not _label(w)]
+
+
 def resolve_query(
     query: WidgetQuery,
     screen: Screen,
@@ -315,8 +361,9 @@ def resolve_query(
 
     ``strict`` requires every supplied identity field (page, component type, id,
     full label, occurrence) and forbids fuzzy/type substitution (paper mode).
-    ``strict_ids_only`` forbids id suffix substitution but keeps documented
-    label/type fallbacks (regression mode).
+    A missing id or label is itself part of the identity: it only matches widgets
+    that also lack that field.  ``strict_ids_only`` forbids id suffix substitution
+    but keeps documented label/type fallbacks (regression mode).
     """
     if query.page and screen.page != query.page:
         return None
@@ -326,6 +373,9 @@ def resolve_query(
         if enabled:
             candidates = enabled
 
+    if strict:
+        return _nth(_strict_candidates(query, candidates), query.occurrence)
+
     if query.widget_id:
         exact = [w for w in candidates if w.widget_id == query.widget_id]
         if query.widget_type:
@@ -334,7 +384,7 @@ def resolve_query(
             exact = [w for w in exact if _text_matches(w, query.text, exact=True)]
         if exact:
             return _nth(exact, query.occurrence)
-        if strict_ids_only or strict:
+        if strict_ids_only:
             return None
         suffix = [
             w for w in candidates if w.widget_id and w.widget_id.endswith(query.widget_id)
@@ -356,7 +406,7 @@ def resolve_query(
             ]
         if exact:
             return _nth(exact, query.occurrence)
-        if strict:
+        if strict_ids_only:
             return None
         partial = [w for w in candidates if _text_matches(w, query.text, exact=False)]
         if query.widget_type:
@@ -366,15 +416,21 @@ def resolve_query(
         if partial:
             return _nth(partial, query.occurrence)
 
-    if strict and (query.widget_id or query.text):
-        return None
     if query.widget_type:
         typed = [
             w for w in candidates if w.widget_type.lower() == query.widget_type.lower()
         ]
+        if not query.widget_id and not query.text:
+            # A type-only selector denotes a component with no id and no label
+            # (for editable controls, no id and therefore no stable label).
+            if query.widget_type in TEXT_INPUT_TYPES:
+                typed = [w for w in typed if w.is_text_input and not w.widget_id]
+            else:
+                typed = [w for w in typed if not w.widget_id and not _label(w)]
         if typed:
             return _nth(typed, query.occurrence)
     return None
+
 
 def screen_tokens(screens: Iterable[Screen]) -> set[str]:
     tokens: set[str] = set()
