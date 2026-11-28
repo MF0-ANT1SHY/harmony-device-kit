@@ -139,3 +139,22 @@ def test_interactive_filter_ignores_passive_label_collision():
     query = WidgetQuery(widget_type="Text", text="Help", occurrence=0)
     resolved = resolve_query(query, screen, strict=True, interactive_only=True)
     assert resolved is not None and resolved.clickable
+
+
+def test_interaction_class_distinguishes_passive_and_clickable_labels():
+    from harmony_device_kit.ui_model import Screen, Widget
+
+    screen = Screen(
+        page="pages/A",
+        widgets=[
+            Widget("Text", "", "Help", "", (0, 0, 10, 10)),
+            Widget("Text", "", "Help", "", (0, 20, 10, 30), clickable=True),
+        ],
+        bundle_name="b",
+        observed_bundle="b",
+    )
+    passive = WidgetQuery(widget_type="Text", text="Help", interactive=False)
+    clickable = WidgetQuery(widget_type="Text", text="Help", interactive=True)
+    assert resolve_query(passive, screen, strict=True).clickable is False
+    assert resolve_query(clickable, screen, strict=True).clickable is True
+    assert resolve_query(passive, screen, strict=True, interactive_only=True) is None

@@ -296,6 +296,10 @@ class WidgetQuery:
     #: True means "any widget of this component type"; exact identity fields are
     #: not interpreted as absence constraints.  Used by random atomic events.
     generic: bool = False
+    #: Interaction class of the target.  None = unspecified (generic query);
+    #: True = actionable widget; False = passive display widget.  A model entry
+    #: keeps its class so a passive label cannot resolve to a clickable neighbor.
+    interactive: bool | None = None
 
 
 def _nth(items: list[Widget], occurrence: int) -> Widget | None:
@@ -381,6 +385,8 @@ def resolve_query(
         enabled = [w for w in candidates if w.enabled]
         if enabled:
             candidates = enabled
+    if query.interactive is not None:
+        candidates = [w for w in candidates if w.is_interactive == query.interactive]
     if interactive_only:
         candidates = [w for w in candidates if w.is_interactive]
 
