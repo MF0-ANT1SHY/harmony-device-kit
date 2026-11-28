@@ -644,11 +644,16 @@ class HarmonyDevice:
         Set `fast_uitest_input=True` to use single-command `uitest uiInput inputText`.
         """
         if fast_uitest_input:
-            cmd = (
-                f"uitest uiInput inputText {x} {y} {shlex.quote(text)}; "
-                f"aa force-stop com.huawei.hmos.inputmethod 2>/dev/null || true"
-            )
-            self.shell(cmd, timeout=30)
+            parts_fast = []
+            if clear:
+                parts_fast.extend([
+                    f"uitest uiInput click {x} {y}",
+                    "uitest uiInput keyEvent 2072 2017",
+                    "uitest uiInput keyEvent 2055",
+                ])
+            parts_fast.append(f"uitest uiInput inputText {x} {y} {shlex.quote(text)}")
+            parts_fast.append("aa force-stop com.huawei.hmos.inputmethod 2>/dev/null || true")
+            self.shell("; ".join(parts_fast), timeout=30)
             return
 
         parts = [f"uitest uiInput click {x} {y}"]
