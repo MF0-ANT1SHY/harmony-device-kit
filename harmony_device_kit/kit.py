@@ -1384,14 +1384,16 @@ class HarmonyKitDevice:
             if max_lines > 0:
                 cmd = f"({cmd}) | tail -n {int(max_lines)}"
         elif max_lines > 0 and since is None:
-            cmd = f"hilog -x -z {int(max_lines)}"
+            cmd = f"hilog -z {int(max_lines)}"
         else:
             cmd = "hilog -x"
         res = self._shell(cmd, operation="read_hilog", timeout_s=self._timeouts.observe_s)
-        if res.exit_code != 0 and not res.output and not pattern:
+        output = res.output.strip()
+        diagnostic = re.fullmatch(r"[^\n]+ \[CODE: -\d+\]", output) and not _HILOG_TS_RE.match(output)
+        if res.exit_code != 0 or diagnostic:
             raise OperationFailedError(
                 "read_hilog",
-                "hilog -x failed",
+                "hilog read failed",
                 exit_code=res.exit_code,
                 output=res.output,
             )

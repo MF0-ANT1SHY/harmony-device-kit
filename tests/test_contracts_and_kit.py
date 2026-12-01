@@ -278,6 +278,32 @@ def test_install_package_forwards_module_directory(tmp_path: Path):
     assert dev.installs == [(tmp_path, 42)]
 
 
+def test_read_hilog_tail_requests_latest_lines(monkeypatch):
+    dev = _ContractMockDevice()
+    kit = HarmonyKitDevice(dev)
+
+    def tail(command: str, *, timeout_s: float):
+        assert command == "hilog -z 2"
+        return ShellResult(0, "older\n12-01 12:00:00.00  10  10 E app: message [CODE: -31]")
+
+    monkeypatch.setattr(dev, "exec_shell", tail)
+    assert kit.read_hilog(max_lines=2) == ["older", "12-01 12:00:00.00  10  10 E app: message [CODE: -31]"]
+
+
+@pytest.mark.parametrize("result", [
+    ShellResult(1, "invalid command"),
+    ShellResult(0, "Mutlti commands can't be used in combination [CODE: -31]"),
+])
+def test_read_hilog_reports_device_error(monkeypatch, result):
+    dev = _ContractMockDevice()
+    kit = HarmonyKitDevice(dev)
+    monkeypatch.setattr(dev, "exec_shell", lambda *a, **kw: result)
+
+    with pytest.raises(OperationFailedError) as err:
+        kit.read_hilog(max_lines=5)
+    assert err.value.output == result.output
+
+
 def test_negative_error_paths_no_retries_and_cleanup_error_preservation():
     dev_no_pmu = _ContractMockDevice()
     kit_no_pmu = HarmonyKitDevice(dev_no_pmu)
