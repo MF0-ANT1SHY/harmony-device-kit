@@ -1170,7 +1170,8 @@ class HarmonyKitDevice:
         if self.supports(CapabilityName.HILOG):
             if "hilog" not in sources:
                 sources.append("hilog")
-            hlines = self.read_hilog(since=baseline)
+            hpat = rf"/{re.escape(bundle_name)}(:[^/ ]+)?/AppKit:"
+            hlines = self.read_hilog(hpat, since=baseline)
             hblocks = parse_appkit_hilog_crashes(
                 "\n".join(hlines),
                 bundle_name,
@@ -1203,8 +1204,9 @@ class HarmonyKitDevice:
                     if len(parts) >= 3:
                         bundle_hint = parts[2]
                 if bundle_hint:
+                    hpat = rf"/{re.escape(bundle_hint)}(:[^/ ]+)?/AppKit:"
                     hblocks = parse_appkit_hilog_crashes(
-                        "\n".join(self.read_hilog(since=baseline)),
+                        "\n".join(self.read_hilog(hpat, since=baseline)),
                         bundle_hint,
                         include_pending_headers=True,
                     )
@@ -1356,8 +1358,16 @@ class HarmonyKitDevice:
         max_lines: int = 0,
     ) -> list[str]:
         self._require_cap(CapabilityName.HILOG, "read_hilog")
-        res = self._shell("hilog -x", operation="read_hilog", timeout_s=self._timeouts.observe_s)
-        if res.exit_code != 0 and not res.output:
+        if pattern:
+            cmd = f"hilog -x | grep -E -- {shlex.quote(pattern)} || true"
+            if max_lines > 0:
+                cmd = f"({cmd}) | tail -n {int(max_lines)}"
+        elif max_lines > 0 and since is None:
+            cmd = f"hilog -x -z {int(max_lines)}"
+        else:
+            cmd = "hilog -x"
+        res = self._shell(cmd, operation="read_hilog", timeout_s=self._timeouts.observe_s)
+        if res.exit_code != 0 and not res.output and not pattern:
             raise OperationFailedError(
                 "read_hilog",
                 "hilog -x failed",
