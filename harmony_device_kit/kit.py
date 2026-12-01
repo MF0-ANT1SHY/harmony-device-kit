@@ -208,6 +208,8 @@ def _parse_hilog_dt(line: str, ref: datetime) -> datetime | None:
         parsed = parsed.replace(year=ref.year - 1)
     elif parsed.month == 1 and ref.month == 12:
         parsed = parsed.replace(year=ref.year + 1)
+    if ref.tzinfo is not None:
+        parsed = parsed.replace(tzinfo=ref.tzinfo)
     return parsed
 
 
