@@ -105,8 +105,28 @@ def extract_abc_ascii_strings(raw: bytes) -> list[str]:
     return strings
 
 
+def _resolve_entry_hap(path: Path) -> Path:
+    path = Path(path)
+    if not path.is_dir():
+        return path
+    haps = sorted(p for p in path.iterdir() if p.is_file() and p.suffix == ".hap")
+    if not haps:
+        return path
+    for cand in haps:
+        if zipfile.is_zipfile(cand):
+            try:
+                with zipfile.ZipFile(cand, "r") as zf:
+                    if "module.json" in zf.namelist():
+                        mj = json.loads(zf.read("module.json").decode("utf-8", errors="ignore"))
+                        if str((mj.get("module") or {}).get("type", "")) == "entry":
+                            return cand
+            except Exception:
+                pass
+    return haps[0]
+
+
 def list_abc_members(hap_path: Path, *, member_order: str = "sorted") -> list[str]:
-    hap_path = Path(hap_path)
+    hap_path = _resolve_entry_hap(hap_path)
     if not hap_path.is_file() or not zipfile.is_zipfile(hap_path):
         return []
     with zipfile.ZipFile(hap_path, "r") as zf:
@@ -119,12 +139,12 @@ def list_abc_members(hap_path: Path, *, member_order: str = "sorted") -> list[st
 
 
 def read_abc_member(hap_path: Path, member_name: str) -> bytes:
-    with zipfile.ZipFile(Path(hap_path), "r") as zf:
+    with zipfile.ZipFile(_resolve_entry_hap(hap_path), "r") as zf:
         return zf.read(member_name)
 
 
 def iter_abc_strings(hap_path: Path, *, member_order: str = "sorted") -> Iterator[str]:
-    hap_path = Path(hap_path)
+    hap_path = _resolve_entry_hap(hap_path)
     if not hap_path.is_file() or not zipfile.is_zipfile(hap_path):
         return
     with zipfile.ZipFile(hap_path, "r") as zf:
@@ -159,7 +179,7 @@ def _extract_permissions(mod_obj: dict) -> tuple[str, ...]:
 
 
 def read_hap_manifest(hap_path: Path, *, strict: bool = True) -> HapManifest:
-    hap_path = Path(hap_path)
+    hap_path = _resolve_entry_hap(hap_path)
     if strict and (not hap_path.is_file() or not zipfile.is_zipfile(hap_path)):
         raise FileNotFoundError(f"invalid HAP archive: {hap_path}")
     with zipfile.ZipFile(hap_path, "r") as zf:
@@ -284,12 +304,13 @@ def read_project_manifest(project_dir: Path) -> HapManifest:
 
 
 def inspect_hap(hap_path: Path) -> HapMetadata:
-    hap_path = Path(hap_path)
-    meta = HapMetadata(hap_path=hap_path)
-    if not hap_path.is_file() or not zipfile.is_zipfile(hap_path):
+    orig_path = Path(hap_path)
+    resolved = _resolve_entry_hap(orig_path)
+    meta = HapMetadata(hap_path=orig_path)
+    if not resolved.is_file() or not zipfile.is_zipfile(resolved):
         return meta
     try:
-        manifest = read_hap_manifest(hap_path, strict=False)
+        manifest = read_hap_manifest(resolved, strict=False)
         meta.bundle_name = manifest.bundle_name
         meta.ability_name = manifest.ability_name
         meta.pages = list(manifest.pages)
