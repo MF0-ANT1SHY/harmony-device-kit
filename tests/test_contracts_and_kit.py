@@ -72,6 +72,7 @@ class _ContractMockDevice:
         self.commands: list[str] = []
         self.fail_on_release = fail_on_release
         self.fail_shell_with = fail_shell_with
+        self.installs: list[tuple[Path, float]] = []
         self.pushed: list[tuple[Path, str]] = []
         self.pulled: list[tuple[str, Path]] = []
 
@@ -144,6 +145,7 @@ class _ContractMockDevice:
     def install_package(self, local_path: Path, *, timeout_s: float = 300.0):
         from harmony_device_kit import InstallResult
 
+        self.installs.append((local_path, timeout_s))
         return InstallResult(installed=True, output="install bundle successfully.")
 
     def push_file(self, local_path: Path, remote_path: str, *, timeout_s: float = 120.0) -> None:
@@ -262,6 +264,18 @@ def test_protocols_and_end_to_end_kit_operations(tmp_path: Path):
     load = kit.read_system_load()
     assert load.loadavg_1_5_15 == (1.25, 0.95, 0.7)
     assert load.uptime_s == 1234.56
+
+
+def test_install_package_forwards_module_directory(tmp_path: Path):
+    dev = _ContractMockDevice()
+    kit = HarmonyKitDevice(dev)
+    (tmp_path / "entry.hap").touch()
+    (tmp_path / "shared.hsp").touch()
+
+    with pytest.raises(PreconditionError):
+        kit.install_package(tmp_path / "missing")
+    assert kit.install_package(tmp_path, timeout_s=42).installed
+    assert dev.installs == [(tmp_path, 42)]
 
 
 def test_negative_error_paths_no_retries_and_cleanup_error_preservation():

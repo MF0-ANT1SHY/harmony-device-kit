@@ -434,8 +434,8 @@ class HarmonyKitDevice:
         self._require_cap(CapabilityName.PACKAGE_INSTALL, "install_package")
         require_positive_timeout(timeout_s, "install_package")
         path = Path(hap_path)
-        if not path.is_file():
-            raise PreconditionError("install_package", f"package does not exist: {path}")
+        if not (path.is_file() or path.is_dir()):
+            raise PreconditionError("install_package", f"expected a package file or directory: {path}")
         try:
             res = self._device.install_package(path, timeout_s=timeout_s)
         except ConnectionFailedError:
