@@ -685,19 +685,16 @@ class HarmonyKitDevice:
         if include_mem:
             mem_snip = (
                 'pss=""; '
-                'if [ -r "$d/smaps_rollup" ]; then pss=$(grep -m1 "^Pss:" "$d/smaps_rollup" 2>/dev/null); fi; '
+                'if [ -r "/proc/$p/smaps_rollup" ]; then pss=$(grep -m1 "^Pss:" "/proc/$p/smaps_rollup" 2>/dev/null); fi; '
                 'if [ -z "$pss" ]; then hm=$(hidumper --mem "$p" 2>/dev/null | grep -E "^[[:space:]]*Total[[:space:]]+[0-9]+" | head -n1); echo "__MEM__|$p|$pss|$hm"; '
                 'else echo "__MEM__|$p|$pss|"; fi; '
             )
         script = (
             f"B={qbundle}; "
-            'for d in /proc/[0-9]*; do '
-            'p=${d#/proc/}; '
-            '[ -r "$d/cmdline" ] || continue; '
-            'c=$(tr "\\0" " " < "$d/cmdline" 2>/dev/null); '
+            'ps -A -o pid=,args= 2>/dev/null | while read -r p c; do '
             'case "$c" in '
             '"$B"|"$B "*|"$B:"*) '
-            'st=$(cat "$d/stat" 2>/dev/null); '
+            'st=$(cat "/proc/$p/stat" 2>/dev/null); '
             'echo "__PROC__|$p|$c|$st"; '
             f"{mem_snip}"
             ';; '
@@ -966,19 +963,16 @@ class HarmonyKitDevice:
         if collect_perf:
             mem_snip = (
                 'pss=""; '
-                'if [ -r "$d/smaps_rollup" ]; then pss=$(grep -m1 "^Pss:" "$d/smaps_rollup" 2>/dev/null); fi; '
+                'if [ -r "/proc/$p/smaps_rollup" ]; then pss=$(grep -m1 "^Pss:" "/proc/$p/smaps_rollup" 2>/dev/null); fi; '
                 'if [ -z "$pss" ]; then hm=$(hidumper --mem "$p" 2>/dev/null | grep -E "^[[:space:]]*Total[[:space:]]+[0-9]+" | head -n1); echo "__MEM__|$p|$pss|$hm"; '
                 'else echo "__MEM__|$p|$pss|"; fi; '
             )
         parts.append(
             f"B={qbundle}; "
-            'for d in /proc/[0-9]*; do '
-            'p=${d#/proc/}; '
-            '[ -r "$d/cmdline" ] || continue; '
-            'c=$(tr "\\0" " " < "$d/cmdline" 2>/dev/null); '
+            'ps -A -o pid=,args= 2>/dev/null | while read -r p c; do '
             'case "$c" in '
             '"$B"|"$B "*|"$B:"*) '
-            'st=$(cat "$d/stat" 2>/dev/null); '
+            'st=$(cat "/proc/$p/stat" 2>/dev/null); '
             'echo "__PROC__|$p|$c|$st"; '
             f"{mem_snip}"
             ';; '
