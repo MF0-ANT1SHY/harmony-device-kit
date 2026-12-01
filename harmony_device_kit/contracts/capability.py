@@ -201,6 +201,8 @@ class BundleRuntimeInfo:
     uid: int | None
     abilities: tuple[str, ...]
     modules: tuple[BundleModuleInfo, ...]
+    version_code: int | None = None
+    version_name: str = ""
 
 
 @dataclass(frozen=True)

@@ -549,12 +549,18 @@ class HarmonyKitDevice:
             )
             for mod_name, hap_path, abilities in module_rows
         )
+        raw_vc = data.get("versionCode", app_info.get("versionCode"))
+        version_code = raw_vc if type(raw_vc) is int and raw_vc >= 0 else None
+        raw_vn = data.get("versionName", app_info.get("versionName", ""))
+        version_name = raw_vn.strip() if isinstance(raw_vn, str) else ""
         return BundleRuntimeInfo(
             bundle_name=bundle_name,
             entry_module=entry_module,
             uid=uid,
             abilities=tuple(seen_abilities),
             modules=modules,
+            version_code=version_code,
+            version_name=version_name,
         )
 
     def is_installed(self, bundle_name: str) -> bool:
