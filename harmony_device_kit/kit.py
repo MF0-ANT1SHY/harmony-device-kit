@@ -174,14 +174,13 @@ def _parse_pss_from_smaps(text: str) -> int | None:
 
 def _parse_pss_from_hidumper_mem(text: str) -> int | None:
     for line in text.splitlines():
-        low = line.strip().lower()
-        if low.startswith("total") and not low.startswith("total memory"):
-            nums = re.findall(r"\b\d+\b", line)
-            if nums:
-                return int(nums[0]) * 1024
-        m = re.search(r"pss\s*(?:total)?\s*[:=]\s*(\d+)", low)
+        m = re.match(r"^\s*Total\s+(\d+)\b", line)
         if m:
             return int(m.group(1)) * 1024
+        low = line.strip().lower()
+        m2 = re.search(r"pss\s*(?:total)?\s*[:=]\s*(\d+)", low)
+        if m2:
+            return int(m2.group(1)) * 1024
     return None
 
 
@@ -678,7 +677,7 @@ class HarmonyKitDevice:
             mem_snip = (
                 'pss=""; '
                 'if [ -r "$d/smaps_rollup" ]; then pss=$(grep -m1 "^Pss:" "$d/smaps_rollup" 2>/dev/null); fi; '
-                'if [ -z "$pss" ]; then hm=$(hidumper --mem "$p" 2>/dev/null | grep -i -E "^Total|Pss Total" | head -n1); echo "__MEM__|$p|$pss|$hm"; '
+                'if [ -z "$pss" ]; then hm=$(hidumper --mem "$p" 2>/dev/null | grep -E "^[[:space:]]*Total[[:space:]]+[0-9]+" | head -n1); echo "__MEM__|$p|$pss|$hm"; '
                 'else echo "__MEM__|$p|$pss|"; fi; '
             )
         script = (
@@ -959,7 +958,7 @@ class HarmonyKitDevice:
             mem_snip = (
                 'pss=""; '
                 'if [ -r "$d/smaps_rollup" ]; then pss=$(grep -m1 "^Pss:" "$d/smaps_rollup" 2>/dev/null); fi; '
-                'if [ -z "$pss" ]; then hm=$(hidumper --mem "$p" 2>/dev/null | grep -i -E "^Total|Pss Total" | head -n1); echo "__MEM__|$p|$pss|$hm"; '
+                'if [ -z "$pss" ]; then hm=$(hidumper --mem "$p" 2>/dev/null | grep -E "^[[:space:]]*Total[[:space:]]+[0-9]+" | head -n1); echo "__MEM__|$p|$pss|$hm"; '
                 'else echo "__MEM__|$p|$pss|"; fi; '
             )
         parts.append(
