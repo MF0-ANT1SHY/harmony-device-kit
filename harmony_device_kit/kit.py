@@ -267,8 +267,11 @@ def _build_ui_input_command(action: InputAction) -> str:
         return "uitest uiInput keyEvent Back"
     if k == InputKind.KEY:
         key_val = require_non_empty(action.key, "key", "perform_input")
-        mapped = _KEY_ALIASES.get(key_val.strip().lower(), key_val.strip())
-        return f"uitest uiInput keyEvent {shlex.quote(mapped)}"
+        tokens = [
+            shlex.quote(_KEY_ALIASES.get(tok.lower(), tok))
+            for tok in key_val.strip().split()
+        ]
+        return "uitest uiInput keyEvent " + " ".join(tokens)
     if k in (InputKind.TEXT, InputKind.CLEAR_AND_TEXT):
         parts: list[str] = []
         tx = int(action.x)

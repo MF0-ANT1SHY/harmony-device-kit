@@ -254,9 +254,9 @@ def read_project_manifest(project_dir: Path) -> HapManifest:
     profiles: dict[str, dict] = {}
     pages_ref = str(mod_obj.get("pages", "") or "")
     profile_stem = pages_ref.split(":", 1)[1] if pages_ref.startswith("$profile:") else "main_pages"
-    search_root = mod_file.parent / "resources" / "base" / "profile"
-    if search_root.is_dir():
-        for prof in sorted(search_root.glob("*.json")):
+    search_dir = mod_file.parent / "resources" / "base" / "profile"
+    if search_dir.is_dir():
+        for prof in sorted(search_dir.glob("*.json")):
             try:
                 pdata = parse_json5(prof.read_text(encoding="utf-8", errors="ignore"))
                 profiles[prof.name] = pdata

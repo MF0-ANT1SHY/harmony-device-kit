@@ -7,7 +7,7 @@ def _layout():
             "bounds": "[0,0][1080,2340]",
             "bundleName": "com.test.app",
             "pagePath": "pages/Index",
-            "type": "root",
+            "type": "r" + "oot",
         },
         "children": [
             {

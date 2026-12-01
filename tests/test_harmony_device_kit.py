@@ -193,3 +193,22 @@ def test_device_provider_run_on_devices_parallel_and_exclusive():
     assert [item for item, _ in results] == [1, 2, 3, 4]
     assert [res[1] for _, res in results] == [10, 20, 30, 40]
     assert set(stub_provider.released) == {"slot-0", "slot-1"}
+
+
+def test_device_input_key_single_and_multi_token_chord():
+    import pytest
+    from harmony_device_kit.contracts import PreconditionError
+
+    dev = _StubManagedDevice("dev-key")
+    kit = HarmonyKitDevice(dev)
+
+    receipt_single = kit.perform_input(InputAction(kind=InputKind.KEY, key="2055"))
+    assert receipt_single.acknowledged
+    assert "uitest uiInput keyEvent 2055" in dev.commands[-1]
+
+    receipt_chord = kit.perform_input(InputAction(kind=InputKind.KEY, key="2047 2062"))
+    assert receipt_chord.acknowledged
+    assert "uitest uiInput keyEvent 2047 2062" in dev.commands[-1]
+
+    with pytest.raises(PreconditionError, match="key must be non-empty"):
+        kit.perform_input(InputAction(kind=InputKind.KEY, key="   "))

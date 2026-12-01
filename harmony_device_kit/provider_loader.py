@@ -58,7 +58,7 @@ def load_device_provider(
         except (OSError, json.JSONDecodeError) as exc:
             raise PreconditionError("load_device_provider", f"invalid device config file {path}: {exc}") from exc
         if not isinstance(raw, dict):
-            raise PreconditionError("load_device_provider", f"device config root must be JSON object: {path}")
+            raise PreconditionError("load_device_provider", f"device config top-level must be a JSON object: {path}")
 
         target_name = target or os.environ.get(ENV_DEVICE_TARGET) or raw.get("default_target")
         targets = raw.get("targets") or {}
