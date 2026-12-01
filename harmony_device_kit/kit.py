@@ -492,9 +492,21 @@ class HarmonyKitDevice:
                 continue
             mod_name = str(hm.get("moduleName") or hm.get("name") or "")
             hap_path = str(hm.get("hapPath") or "")
-            if not entry_module and (hm.get("moduleType") in (1, "entry") or mod_name == "entry"):
+            is_entry = hm.get("moduleType") in (1, "entry") or mod_name == entry_module or mod_name == "entry"
+            if not entry_module and is_entry:
                 entry_module = mod_name
             ab_names: list[str] = []
+            main_ab = str(hm.get("mainAbility") or hm.get("mainElementName") or "")
+            if main_ab:
+                ab_names.append(main_ab)
+                if is_entry and main_ab in seen_ab_set:
+                    seen_abilities.remove(main_ab)
+                    seen_abilities.insert(0, main_ab)
+                elif is_entry:
+                    seen_ab_set.add(main_ab)
+                    seen_abilities.insert(0, main_ab)
+                else:
+                    _add_ability(main_ab)
             raw_abs = hm.get("abilityInfos") or hm.get("abilityInfo") or []
             if isinstance(raw_abs, dict):
                 raw_abs = [raw_abs]
@@ -502,12 +514,9 @@ class HarmonyKitDevice:
                 if isinstance(ab, dict):
                     nm = str(ab.get("name") or "")
                     if nm:
-                        ab_names.append(nm)
+                        if nm not in ab_names:
+                            ab_names.append(nm)
                         _add_ability(nm)
-            main_ab = str(hm.get("mainAbility") or hm.get("mainElementName") or "")
-            if main_ab and main_ab not in ab_names:
-                ab_names.append(main_ab)
-                _add_ability(main_ab)
             module_rows.append((mod_name, hap_path, tuple(ab_names)))
 
         top_abs = data.get("abilityInfos") or []
