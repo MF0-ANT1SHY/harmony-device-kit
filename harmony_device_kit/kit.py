@@ -1238,7 +1238,10 @@ class HarmonyKitDevice:
             cmd = f"cat {shlex.quote(record_id)}"
         else:
             fault_dirs = self._device.capabilities().faultlog_dirs
-            checks = " || ".join(f'[ -f {shlex.quote(f"{d}/{target_name}")} ] && cat {shlex.quote(f"{d}/{target_name}")}' for d in fault_dirs)
+            checks = " || ".join(
+                f'{{ [ -f {shlex.quote(f"{d}/{target_name}")} ] && cat {shlex.quote(f"{d}/{target_name}")}; }}'
+                for d in fault_dirs
+            )
             if not checks:
                 raise OperationFailedError("read_crash_report", f"no faultlog directories configured for {record_id}")
             cmd = f"({checks})"
