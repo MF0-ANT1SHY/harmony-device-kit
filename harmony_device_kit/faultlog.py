@@ -1,27 +1,18 @@
-"""OpenHarmony fatal faultlog & AppKit hilog parser with full normalized stack deduplication.
-
-Supports:
-* ArkTS ``jscrash`` and native ``cppcrash`` reports from ``/data/log/faultlog/faultlogger/``.
-* OpenHarmony ``AppKit`` fatal JS crash blocks from ``hilog -x -L E -T AppKit`` (for headless
-  emulators where ``hiview`` is disabled and ``faultlogger/`` does not exist).
-* Mixed-language ARM64 frames (``#05 at ...``), ``Caused by:`` exception chains, terminal
-  post-stack section cutoffs (``HybridStack:``, ``========SubmitterStacktrace========``,
-  ``Other thread info:``, ``HiLog:``), and truncated-frame rejection.
-"""
-
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 
 FAULTLOG_DIR = "/data/log/faultlog/faultlogger"
+FAULTLOG_TEMP_DIR = "/data/log/faultlog/temp"
+FAULTLOG_DIRS = (FAULTLOG_DIR, FAULTLOG_TEMP_DIR)
 
 _HEX_ADDR_RE = re.compile(r"0x[0-9a-fA-F]+")
 _PID_TID_RE = re.compile(r"\b(pid|tid|uid)[=:]\s*\d+\b", re.IGNORECASE)
 _NATIVE_FRAME_RE = re.compile(r"^#\d+\s+pc\s+([0-9a-fA-F]+)\s+(.+)$")
 _CAUSED_BY_RE = re.compile(r"^Caused by:\s*([A-Za-z0-9_.$]+)(?:\s*:.*)?$")
 _SIGNAL_ADDR_RE = re.compile(r"@0x[0-9a-fA-F]+.*$")
-_NATIVE_SYM_RE = re.compile(r"^(.+?)\s*\(([^()]*\+[^()]*)\)\s*$")
+_SYMBOL_OFFSET_RE = re.compile(r"\+(?:0[xX][0-9A-Fa-f]+|[0-9]+)\)$")
 _NUMBERED_ARKTS_FRAME_RE = re.compile(r"^#\d+\s+(at\s+.*)$")
 _COMPLETE_ARKTS_FRAME_RE = re.compile(
     r"^at\s+\S+.*\(\s*(?:[^():]+\.(?:ets|ts|js|abc|mjs|cjs):\d+(?::\d+)?|0x[0-9a-fA-F]+|native|unknown)\s*\)\s*$"
@@ -31,36 +22,64 @@ _FRAME_PREFIX_RE = re.compile(r"^(?:at\s+|#)")
 _HILOG_APPKIT_RE = re.compile(
     r"^\s*(\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3})\s+(\d+)\s+(\d+)\s+[A-Z]\s+[A-Za-z0-9]+/([^/\s]+)/AppKit:\s?(.*)$"
 )
+_POST_STACK_RE = re.compile(
+    r"^(?:HybridStack:|NativeStack:|SubmitterStacktrace:|========SubmitterStacktrace========|"
+    r"Other thread info:|Registers:|Memory near registers:|Maps:|OpenFiles:|HiLog:|EventLog:)",
+    re.MULTILINE,
+)
 
 
 def bundle_matches_module(module: str, bundle: str) -> bool:
-    """Exact ownership check supporting primary ``bundle`` and secondary ``bundle:proc``."""
     m = module.strip()
     return bool(m) and (m == bundle or m.startswith(bundle + ":"))
 
 
+def matches_bundle_faultlog(filename: str, bundle_name: str) -> bool:
+    if not bundle_name:
+        return True
+    return (
+        f"-{bundle_name}-" in filename
+        or f"_{bundle_name}_" in filename
+        or f"-{bundle_name}:" in filename
+        or f"_{bundle_name}:" in filename
+        or filename.endswith(f"-{bundle_name}")
+        or filename.endswith(f"-{bundle_name}.log")
+        or filename.endswith(f"-{bundle_name}.txt")
+    )
+
+
 def normalize_error_name(error_name: str) -> str:
-    """Normalize volatile fault addresses out of native signal reasons while keeping error class."""
     s = error_name.strip()
     s = _SIGNAL_ADDR_RE.sub("", s).strip()
     s = _HEX_ADDR_RE.sub("0xADDR", s)
     return s
 
 
+def _strip_symbol_offset(location: str) -> str:
+    if not _SYMBOL_OFFSET_RE.search(location):
+        return location
+    depth = 0
+    for idx in range(len(location) - 1, -1, -1):
+        if location[idx] == ")":
+            depth += 1
+        elif location[idx] == "(":
+            depth -= 1
+            if depth == 0:
+                prefix = location[:idx].rstrip()
+                return prefix if prefix else location
+    return location
+
+
 def normalize_stack_frame(frame: str) -> str:
-    """Normalize volatile metadata while preserving every distinguishing site detail."""
     s = frame.strip()
     cm = _CAUSED_BY_RE.match(s)
     if cm:
         return f"Caused by: {cm.group(1)}"
     nm = _NATIVE_FRAME_RE.match(s)
     if nm:
-        pc_off, rest = nm.group(1), nm.group(2).strip()
-        sm = _NATIVE_SYM_RE.match(rest)
-        if sm:
-            lib, sym_with_off = sm.group(1).strip(), sm.group(2).strip()
-            return f"#pc {lib} ({sym_with_off})"
-        return f"#pc {pc_off} {rest}"
+        pc_off, location = nm.group(1), _strip_symbol_offset(nm.group(2).strip())
+        canonical_pc = pc_off.lstrip("0").lower() or "0"
+        return f"#pc {canonical_pc} {location}"
     jm = _NUMBERED_ARKTS_FRAME_RE.match(s)
     if jm:
         s = "#" + jm.group(1).strip()
@@ -69,8 +88,7 @@ def normalize_stack_frame(frame: str) -> str:
     return s
 
 
-def _is_actual_frame(line: str) -> bool:
-    """True iff ``line`` is a complete, non-truncated ArkTS, mixed-language, or native stack frame."""
+def is_actual_frame(line: str) -> bool:
     s = line.strip()
     if _COMPLETE_ARKTS_FRAME_RE.match(s):
         return True
@@ -78,22 +96,17 @@ def _is_actual_frame(line: str) -> bool:
     if jm and _COMPLETE_ARKTS_FRAME_RE.match(jm.group(1).strip()):
         return True
     if _NATIVE_FRAME_RE.match(s):
-        if s.count("(") != s.count(")"):
-            return False
-        return True
+        return s.count("(") == s.count(")")
     return False
 
 
 def _is_truncated_frame(line: str) -> bool:
-    """True iff ``line`` starts like a stack frame (``at ...`` or ``#...``) but is incomplete."""
     s = line.strip()
-    return bool(_FRAME_PREFIX_RE.match(s)) and not _is_actual_frame(s)
+    return bool(_FRAME_PREFIX_RE.match(s)) and not is_actual_frame(s)
 
 
 @dataclass
 class CrashInfo:
-    """A fatal error that terminated an app process (HarmonyOS ``jscrash`` or ``cppcrash``)."""
-
     bundle: str
     error_name: str
     error_message: str
@@ -107,15 +120,13 @@ class CrashInfo:
 
     @property
     def has_stack(self) -> bool:
-        """True iff at least one complete stack frame was parsed and NO frame is truncated."""
         lines = self.stacktrace.splitlines()
-        return any(_is_actual_frame(ln) for ln in lines) and not any(_is_truncated_frame(ln) for ln in lines)
+        return any(is_actual_frame(ln) for ln in lines) and not any(_is_truncated_frame(ln) for ln in lines)
 
     def normalized_frames(self) -> list[str]:
         return [normalize_stack_frame(ln) for ln in self.stacktrace.splitlines() if ln.strip()]
 
     def signature(self) -> str:
-        """Full normalized stack trace identity; ``""`` when incomplete, unconfirmed, or unnamed."""
         err = normalize_error_name(self.error_name)
         if not self.has_stack or not self.stack_confirmed or not err:
             return ""
@@ -139,7 +150,6 @@ class CrashInfo:
 
 
 def parse_faultlog(text: str, filename: str = "") -> dict:
-    """Parse a HarmonyOS faultlogger report (both ArkTS ``jscrash`` and native ``cppcrash``)."""
     explicit_type = (
         "cppcrash"
         if filename.startswith("cppcrash")
@@ -288,11 +298,10 @@ def parse_faultlog(text: str, filename: str = "") -> dict:
         elif in_native_frames:
             if is_col0 and s.startswith(_TERMINAL_SECTIONS):
                 break
+            if not s:
+                continue
             if _NATIVE_FRAME_RE.match(s) or s.startswith("#"):
                 frames.append(s)
-            elif not s:
-                if frames:
-                    in_native_frames = False
             elif is_col0 and s.startswith(("Memory near", "ELF")):
                 in_native_frames = False
             elif frames and (s.startswith("Tid:") or s.startswith("Thread ")):
@@ -305,9 +314,6 @@ def parse_faultlog(text: str, filename: str = "") -> dict:
 
 
 def is_hilog_block_closed(raw: str) -> bool:
-    """True when an OpenHarmony AppKit hilog crash block has a column-0 post-stack boundary
-    (``HybridStack:``, ``SubmitterStacktrace:``, or ``NativeStack:``) AFTER a column-0
-    ``Stacktrace:`` line (never satisfied by indented prose inside ``Error message:``)."""
     in_stack = False
     for raw_ln in raw.splitlines():
         ln = raw_ln.rstrip("\r")
@@ -330,13 +336,6 @@ def parse_appkit_hilog_crashes(
     *,
     include_pending_headers: bool = False,
 ) -> dict[str, str]:
-    """Parse OpenHarmony ``AppKit`` fatal JS crash blocks from ``hilog -x -L E -T AppKit``.
-
-    Used strictly when ``/data/log/faultlog/faultlogger`` is absent (e.g., headless KVM emulator
-    images with ``hiview`` disabled). Enforces strict bundle ownership, exact column-0 fatal
-    process-exit announcements, single-block ``Caused by:`` preservation, and optional
-    marker-only emission (``include_pending_headers=True``) for strict baseline cursoring.
-    """
     active: dict[tuple[str, str, str], dict] = {}
     finished: list[dict] = []
 
@@ -350,13 +349,13 @@ def parse_appkit_hilog_crashes(
         m = _HILOG_APPKIT_RE.match(ln)
         if not m:
             continue
-        ts, pid, tid, proc_module, payload = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5)
+        ts, pid, tid, proc_module, body = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5)
         if not bundle_matches_module(proc_module, bundle):
             continue
         key = (proc_module, pid, tid)
-        is_col0 = bool(payload) and not payload[0].isspace()
+        is_col0 = bool(body) and not body[0].isspace()
         is_exit_marker = is_col0 and bool(
-            re.fullmatch(rf"{re.escape(proc_module)} is about to exit due to [A-Za-z_][A-Za-z0-9_]*", payload)
+            re.fullmatch(rf"{re.escape(proc_module)} is about to exit due to [A-Za-z_][A-Za-z0-9_]*", body)
         )
         blk = active.get(key)
         if is_exit_marker:
@@ -367,7 +366,7 @@ def parse_appkit_hilog_crashes(
                 "pid": pid,
                 "tid": tid,
                 "ts": ts,
-                "lines": [payload],
+                "lines": [body],
                 "has_error_name": False,
                 "has_stack": False,
                 "in_stack": False,
@@ -376,18 +375,18 @@ def parse_appkit_hilog_crashes(
             continue
         if blk is None:
             continue
-        if is_col0 and payload.startswith("Error name:"):
+        if is_col0 and body.startswith("Error name:"):
             blk["has_error_name"] = True
-        elif is_col0 and payload.startswith("Error message:"):
+        elif is_col0 and body.startswith("Error message:"):
             blk["in_stack"] = False
-        elif is_col0 and payload.startswith("Stacktrace:"):
+        elif is_col0 and body.startswith("Stacktrace:"):
             blk["has_stack"] = True
             blk["in_stack"] = True
-        elif is_col0 and blk["in_stack"] and payload.startswith(("HybridStack:", "SubmitterStacktrace:", "NativeStack:")):
-            blk["lines"].append(payload)
+        elif is_col0 and blk["in_stack"] and body.startswith(("HybridStack:", "SubmitterStacktrace:", "NativeStack:")):
+            blk["lines"].append(body)
             _flush(key)
             continue
-        blk["lines"].append(payload)
+        blk["lines"].append(body)
 
     for key in list(active.keys()):
         _flush(key)
@@ -409,3 +408,47 @@ def parse_appkit_hilog_crashes(
         ]
         out[name] = "\n".join(header + blk["lines"]) + "\n"
     return out
+
+
+@dataclass(frozen=True)
+class FaultEvidenceResult:
+    valid: bool
+    reason: str
+    fault_name: str
+    parsed: dict
+    closed: bool
+
+
+def verify_fault_evidence(name: str, raw: str, bundle: str) -> FaultEvidenceResult:
+    if not name or not raw:
+        return FaultEvidenceResult(False, "empty_evidence", name, {}, False)
+    if name.startswith("hilog-jscrash-"):
+        blocks = parse_appkit_hilog_crashes(raw, bundle, include_pending_headers=False)
+        if not blocks:
+            parsed = parse_faultlog(raw, filename=name)
+            if not bundle_matches_module(parsed.get("module", ""), bundle):
+                return FaultEvidenceResult(False, "foreign_module", name, parsed, False)
+            closed = is_hilog_block_closed(raw)
+            if not closed:
+                return FaultEvidenceResult(False, "unclosed_hilog_block", name, parsed, False)
+            return FaultEvidenceResult(bool(parsed.get("stacktrace")), "ok" if parsed.get("stacktrace") else "missing_stack", name, parsed, closed)
+        if len(blocks) != 1:
+            return FaultEvidenceResult(False, "multiple_exit_blocks", name, {}, False)
+        _, block_text = next(iter(blocks.items()))
+        parsed = parse_faultlog(block_text, filename=name)
+        closed = is_hilog_block_closed(block_text)
+        if not closed:
+            return FaultEvidenceResult(False, "unclosed_hilog_block", name, parsed, False)
+        return FaultEvidenceResult(bool(parsed.get("stacktrace")), "ok" if parsed.get("stacktrace") else "missing_stack", name, parsed, closed)
+
+    if not matches_bundle_faultlog(name, bundle):
+        parsed = parse_faultlog(raw, filename=name)
+        if not bundle_matches_module(parsed.get("module", ""), bundle):
+            return FaultEvidenceResult(False, "foreign_filename", name, parsed, False)
+    parsed = parse_faultlog(raw, filename=name)
+    if parsed.get("module") and not bundle_matches_module(parsed["module"], bundle):
+        return FaultEvidenceResult(False, "foreign_module", name, parsed, False)
+    closed = _POST_STACK_RE.search(raw) is not None
+    if not parsed.get("stacktrace"):
+        return FaultEvidenceResult(False, "missing_stack", name, parsed, closed)
+    return FaultEvidenceResult(True, "ok", name, parsed, closed)

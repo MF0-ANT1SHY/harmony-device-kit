@@ -1,14 +1,11 @@
-"""HarmonyOS crash log parsers (AppKit / ArkCompiler / faultlogger).
-
-Format facts only: whether an observed crash *reproduces* an expected one, and how match
-qualities are ranked, is the fuzzing tool's oracle policy and lives in the tool, not here.
-"""
-
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from typing import Optional
+
+from harmony_device_kit.faultlog import parse_faultlog
 
 _MODULE_RE = re.compile(r"Module name:[ \t]*(\S+)")
 _ERROR_NAME_RE = re.compile(r"Error name:[ \t]*(\S+)")
@@ -17,17 +14,25 @@ _STACK_FRAME_RE = re.compile(r"^\s*at\s+(.+)$", re.MULTILINE)
 _GENERIC_ERR_RE = re.compile(
     r"\b(TypeError|RangeError|ReferenceError|SyntaxError|Error|SIGSEGV|SIGABRT)\b[:\s]*(.*)"
 )
+_NATIVE_AT = re.compile(
+    r"^\s*#\d+\s+at\s+(?P<fn>[^\s(]+)(?:\s+(?P<qual>\S+))?\s+\((?P<file>[^):]+):(?P<line>\d+)(?::(?P<col>\d+))?\)"
+)
+_NATIVE_PC = re.compile(r"^\s*#\d+\s+pc\s+(?P<pc>[0-9a-fA-Fx]+)\s+(?P<lib>\S+)")
+_FRAME_WITH_FN = re.compile(
+    r"^\s*at\s+(?P<fn>[^\s(]+)(?:\s+(?P<qual>[^\s(]+))?\s+\((?P<file>[^):]+):(?P<line>\d+)(?::(?P<col>\d+))?\)\s*$"
+)
+_FRAME_NO_FN = re.compile(r"^\s*at\s+(?P<file>[^):]+):(?P<line>\d+)(?::(?P<col>\d+))?\s*$")
+_SIGNAL_RE = re.compile(r"(?:Reason:\s*)?Signal\s*[:=]\s*(?P<sig>SIG[A-Z0-9]+)")
 
 
 @dataclass(frozen=True)
 class StackFrame:
-    """Single parsed stack frame from a HarmonyOS JsError / AppKit / CppCrash log."""
-
     function: str
     file_path: str
     line: int = 0
     column: int = 0
     raw: str = ""
+    qualifier: str = ""
 
     @property
     def normalized_file(self) -> str:
@@ -36,8 +41,6 @@ class StackFrame:
 
 @dataclass
 class CrashRecord:
-    """Structured representation of an observed HarmonyOS crash."""
-
     bundle_name: str
     error_name: str
     error_message: str
@@ -56,7 +59,6 @@ class CrashRecord:
 
 
 def parse_harmony_crash(raw_log: str, bundle_name: str = "") -> Optional[CrashRecord]:
-    """Parse an ArkTS JsError or native faultlogger dump into a structured `CrashRecord`."""
     if not raw_log or not raw_log.strip():
         return None
 
@@ -88,21 +90,6 @@ def parse_harmony_crash(raw_log: str, bundle_name: str = "") -> Optional[CrashRe
     )
 
 
-# --------------------------------------------------------------------------- #
-# Detailed trace model used by Sapienz-style replay oracles.
-# --------------------------------------------------------------------------- #
-
-_NATIVE_AT = re.compile(
-    r"^\s*#\d+\s+at\s+(?P<fn>[^\s(]+)(?:\s+\S+)?\s+\((?P<file>[^):]+):(?P<line>\d+)(?::(?P<col>\d+))?\)"
-)
-_NATIVE_PC = re.compile(r"^\s*#\d+\s+pc\s+(?P<pc>[0-9a-fA-Fx]+)\s+(?P<lib>\S+)")
-_FRAME_WITH_FN = re.compile(
-    r"^\s*at\s+(?P<fn>[^\s(]+(?:\s+[^\s(]+)?)\s+\((?P<file>[^):]+):(?P<line>\d+)(?::(?P<col>\d+))?\)\s*$"
-)
-_FRAME_NO_FN = re.compile(r"^\s*at\s+(?P<file>[^):]+):(?P<line>\d+)(?::(?P<col>\d+))?\s*$")
-_SIGNAL_RE = re.compile(r"(?:Reason:\s*)?Signal\s*[:=]\s*(?P<sig>SIG[A-Z0-9]+)")
-
-
 def normalize_frame_path(file_path: str) -> str:
     p = (file_path or "").replace("\\", "/")
     for marker in ("src/main/ets/", "ets/", "src/"):
@@ -115,14 +102,47 @@ def normalize_frame_path(file_path: str) -> str:
     return p.lstrip("./")
 
 
+def parse_arkts_frame(line: str) -> Optional[StackFrame]:
+    s = line.strip()
+    nat = _NATIVE_AT.match(s)
+    if nat:
+        return StackFrame(
+            function=nat.group("fn"),
+            file_path=nat.group("file").strip(),
+            line=int(nat.group("line")),
+            column=int(nat.group("col") or 0),
+            raw=s,
+            qualifier=nat.group("qual") or "",
+        )
+    fm = _FRAME_WITH_FN.match(s)
+    if fm:
+        return StackFrame(
+            function=fm.group("fn").strip(),
+            file_path=fm.group("file").strip(),
+            line=int(fm.group("line")),
+            column=int(fm.group("col") or 0),
+            raw=s,
+            qualifier=fm.group("qual") or "",
+        )
+    fm = _FRAME_NO_FN.match(s)
+    if fm:
+        return StackFrame(
+            function="anonymous",
+            file_path=fm.group("file").strip(),
+            line=int(fm.group("line")),
+            column=int(fm.group("col") or 0),
+            raw=s,
+        )
+    return None
+
+
 @dataclass
 class ParsedCrash:
-    """Detailed ordered JS/native trace (error, module, frames, identity)."""
-
     error_name: str = ""
     error_message: str = ""
     module: str = ""
     frames: list[StackFrame] = field(default_factory=list)
+    outer_frame_slots: list[Optional[StackFrame]] = field(default_factory=list)
     native_frames: list[str] = field(default_factory=list)
     frame_stream: list[str] = field(default_factory=list)
     raw: str = ""
@@ -149,8 +169,6 @@ class ParsedCrash:
             parts.append(";".join(self.frame_stream))
         else:
             parts.append(self.error_message)
-        import hashlib
-
         return hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()[:16]
 
     def describe(self) -> dict:
@@ -174,7 +192,6 @@ class ParsedCrash:
 
 
 def parse_crash_detail(raw_log: str, module_hint: str = "") -> ParsedCrash:
-    """Parse a HarmonyOS JS/native diagnostic into an ordered detailed trace."""
     if not raw_log:
         return ParsedCrash(module=module_hint)
     m = _MODULE_RE.search(raw_log)
@@ -200,49 +217,51 @@ def parse_crash_detail(raw_log: str, module_hint: str = "") -> ParsedCrash:
                 signal_token = f"signal:{sig}"
 
     frames: list[StackFrame] = []
+    outer_slots: list[Optional[StackFrame]] = []
+    in_outer = True
+    faultlog_fields = parse_faultlog(raw_log)
+    if faultlog_fields["stacktrace"]:
+        for ln in faultlog_fields["stacktrace"].splitlines():
+            s = ln.strip()
+            if s.startswith("Caused by:"):
+                in_outer = False
+                break
+            if s:
+                outer_slots.append(parse_arkts_frame(s))
+    else:
+        for ln in raw_log.splitlines():
+            s = ln.strip()
+            if s.startswith(("Caused by:", "SubmitterStacktrace:", "HiLog:")):
+                if outer_slots:
+                    break
+                continue
+            if s.startswith("at ") or _NATIVE_AT.match(s):
+                outer_slots.append(parse_arkts_frame(s))
+
     native_lines: list[str] = []
     stream: list[str] = []
     if signal_token:
         stream.append(signal_token)
     for line in raw_log.splitlines():
-        nat = _NATIVE_AT.match(line)
-        if nat:
-            file_s = nat.group("file").strip()
-            fn = nat.group("fn")
-            line_no = int(nat.group("line"))
-            col = int(nat.group("col") or 0)
-            frames.append(StackFrame(fn, file_s, line_no, col, line.strip()))
-            stream.append(f"js:{fn}@{normalize_frame_path(file_s)}:{line_no}:{col}")
-            continue
         nat = _NATIVE_PC.match(line)
         if nat:
             token = f"{normalize_frame_path(nat.group('lib'))}+{nat.group('pc')}"
             native_lines.append(token)
             stream.append(f"native:{token}")
             continue
-        fm = _FRAME_WITH_FN.match(line)
-        if fm:
-            parts = fm.group("fn").strip().split()
-            fn = parts[0] if parts else "anonymous"
-            file_s = fm.group("file").strip()
-            line_no = int(fm.group("line"))
-            col = int(fm.group("col") or 0)
-            frames.append(StackFrame(fn, file_s, line_no, col, line.strip()))
-            stream.append(f"js:{fn}@{normalize_frame_path(file_s)}:{line_no}:{col}")
-            continue
-        fm = _FRAME_NO_FN.match(line)
-        if fm:
-            file_s = fm.group("file").strip()
-            line_no = int(fm.group("line"))
-            col = int(fm.group("col") or 0)
-            frames.append(StackFrame("anonymous", file_s, line_no, col, line.strip()))
-            stream.append(f"js:anonymous@{normalize_frame_path(file_s)}:{line_no}:{col}")
+        parsed_frame = parse_arkts_frame(line)
+        if parsed_frame is not None:
+            frames.append(parsed_frame)
+            stream.append(
+                f"js:{parsed_frame.function}@{normalize_frame_path(parsed_frame.file_path)}:{parsed_frame.line}:{parsed_frame.column}"
+            )
 
     return ParsedCrash(
         error_name=error_name,
         error_message=error_message,
         module=module,
         frames=frames,
+        outer_frame_slots=outer_slots,
         native_frames=native_lines,
         frame_stream=stream,
         raw=raw_log,

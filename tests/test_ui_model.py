@@ -37,14 +37,15 @@ def test_parse_layout_owner_and_tokens():
     screen = parse_layout(_layout(), bundle_name="com.test.app")
     assert screen.page == "pages/Index"
     assert screen.is_target_view
-    assert "screen:pages/Index" in screen.state_tokens()
-    assert any("Button|save" in t for t in screen.state_tokens("widgets"))
+    assert screen.observed_bundle == "com.test.app"
+    assert len(screen.widgets) >= 1
+    assert any(w.widget_type == "Button" and w.widget_id == "save" for w in screen.widgets)
 
 
 def test_strict_resolution_requires_component_type():
     screen = parse_layout(_layout(), bundle_name="com.test.app")
-    query = WidgetQuery(text="Save")  # ambiguous label
-    assert resolve_query(query, screen, strict=True) is not None  # first exact is Button
+    query = WidgetQuery(text="Save")
+    assert resolve_query(query, screen, strict=True) is not None
     text_query = WidgetQuery(text="Save", widget_type="Text")
     resolved = resolve_query(text_query, screen, strict=True)
     assert resolved is not None and resolved.widget_type == "Text"

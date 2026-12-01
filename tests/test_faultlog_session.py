@@ -1,91 +1,196 @@
-"""Unit tests for merged OpenHarmony faultlog/AppKit-hilog parser and HarmonyTestDevice."""
-
 from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
 
 from harmony_device_kit import (
     CrashInfo,
-    HarmonyTestDevice,
-    is_hilog_block_closed,
+    DeviceCapabilities,
+    DeviceFeature,
+    DeviceKind,
+    DeviceState,
+    FaultEvidenceResult,
+    HarmonyKitDevice,
+    ShellResult,
     parse_appkit_hilog_crashes,
     parse_faultlog,
+    verify_fault_evidence,
+)
+from harmony_device_kit.faultlog import (
+    FAULTLOG_DIR,
+    FAULTLOG_TEMP_DIR,
+    is_actual_frame,
+    normalize_stack_frame,
 )
 
 
-def test_parse_faultlog_jscrash_cppcrash_and_caused_by() -> None:
-    raw_js = (
-        "Module name:com.example.app\n"
+class _FakeFaultDevice:
+    def __init__(self, responses: dict[str, ShellResult], *, faultlog_dirs: tuple[str, ...]) -> None:
+        self.handle_id = "fake-fault-0"
+        self.state = DeviceState.READY
+        self._caps = DeviceCapabilities(
+            device_kind=DeviceKind.VIRTUAL_GENERAL,
+            features=frozenset(
+                {
+                    DeviceFeature.SHELL,
+                    DeviceFeature.FAULTLOGGER_DIR,
+                    DeviceFeature.FAULTLOG_TEMP_DIR,
+                    DeviceFeature.HILOG,
+                }
+            ),
+            faultlog_dirs=faultlog_dirs,
+            screen_size=(1080, 2340),
+        )
+        self._responses = responses
+        self.commands: list[str] = []
+
+    def capabilities(self, refresh: bool = False) -> DeviceCapabilities:
+        return self._caps
+
+    def exec_shell(self, command: str, *, timeout_s: float = 30.0) -> ShellResult:
+        self.commands.append(command)
+        for key, res in sorted(self._responses.items(), key=lambda kv: -len(kv[0])):
+            if key in command:
+                return res
+        return ShellResult(exit_code=0, output="")
+
+    def install_package(self, local_path: Path, *, timeout_s: float = 300.0):
+        raise NotImplementedError
+
+    def push_file(self, local_path: Path, remote_path: str, *, timeout_s: float = 120.0) -> None:
+        raise NotImplementedError
+
+    def pull_file(self, remote_path: str, local_path: Path, *, compress: bool = False, timeout_s: float = 120.0) -> None:
+        raise NotImplementedError
+
+    def bind_reverse_port(self, device_port: int, host_port: int, *, timeout_s: float = 30.0) -> bool:
+        return True
+
+    def capture_screenshot(self, local_path: Path | None = None, *, timeout_s: float = 30.0) -> bytes:
+        return b""
+
+    def wake_and_unlock(self, *, timeout_s: float = 25.0) -> None:
+        return None
+
+    def release(self) -> None:
+        self.state = DeviceState.RELEASED
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.release()
+
+
+def test_parse_faultlog_jscrash_cppcrash_and_caused_by():
+    js_raw = (
+        "Device info:emulator\n"
+        "Timestamp:2026-12-01 10:00:00.000\n"
+        "Module name:com.example.demo\n"
         "Pid:1234\n"
+        "Reason:TypeError\n"
         "Error name:TypeError\n"
-        "Error message:boom\n"
+        "Error message:cannot read property 'x' of undefined\n"
+        "\n"
         "Stacktrace:\n"
-        "    at fnA entry (entry/src/main/ets/pages/A.ets:10:5)\n"
-        "Caused by:\n"
+        "    at onClick (entry/src/main/ets/pages/Index.ets:42:5)\n"
+        "    at anonymous (entry/src/main/ets/pages/Index.ets:10:1)\n"
+        "\n"
+        "Caused by:RangeError\n"
         "Error name:RangeError\n"
-        "Error message:inner\n"
+        "Error message:bad index\n"
         "Stacktrace:\n"
-        "    at fnB entry (entry/src/main/ets/pages/B.ets:20:3)\n"
-        "========SubmitterStacktrace========\n"
-        "    at submitter entry (entry/src/main/ets/pages/S.ets:1:1)\n"
+        "    at helper (entry/src/main/ets/utils/Calc.ets:8:3)\n"
     )
-    p = parse_faultlog(raw_js, filename="jscrash-com.example.app-1234")
-    assert p["fault_type"] == "jscrash"
-    assert p["error_name"] == "TypeError"
-    assert "fnA" in p["stacktrace"] and "fnB" in p["stacktrace"]
-    assert "submitter" not in p["stacktrace"]
-    ci = CrashInfo("com.example.app", p["error_name"], p["error_message"], p["stacktrace"], raw_js, "jscrash-1")
-    assert ci.has_stack is True
-    assert ci.signature().startswith("jscrash:TypeError\n")
+    parsed = parse_faultlog(js_raw, filename="jscrash-com.example.demo-20010010-20261201100000")
+    assert parsed["fault_type"] == "jscrash"
+    assert parsed["module"] == "com.example.demo"
+    assert parsed["error_name"] == "TypeError"
+    assert "onClick (entry/src/main/ets/pages/Index.ets:42:5)" in parsed["stacktrace"]
+    assert "Caused by:RangeError" in parsed["stacktrace"]
+    assert "helper (entry/src/main/ets/utils/Calc.ets:8:3)" in parsed["stacktrace"]
 
-    raw_cpp = (
-        "Module name:com.example.app\n"
-        "Reason:Signal:SIGSEGV(SEGV_MAPERR)@0x00000010\n"
+    cpp_raw = (
+        "Module name:com.example.demo\n"
+        "Pid:4321\n"
+        "Reason:Signal:SIGSEGV(SEGV_MAPERR)@0x00000000\n"
         "Fault thread info:\n"
-        "#00 pc 0000000000012340 /system/lib64/libfoo.so (bar+0x4)\n"
+        "Tid:4321, Name:main\n"
+        "#00 pc 0000000000012345 /system/lib64/libtest.so(DoWork+0x10)\n"
+        "#01 pc 0000000000012400 /system/lib64/libtest.so(main+0x20)\n"
     )
-    pc = parse_faultlog(raw_cpp, filename="cppcrash-com.example.app-5678")
-    assert pc["fault_type"] == "cppcrash"
-    assert pc["error_name"] == "Signal:SIGSEGV(SEGV_MAPERR)"
-    cc = CrashInfo("com.example.app", pc["error_name"], "", pc["stacktrace"], raw_cpp, "cppcrash-1", fault_type="cppcrash")
-    assert cc.has_stack is True
+    parsed_cpp = parse_faultlog(cpp_raw, filename="cppcrash-4321-1700000")
+    assert parsed_cpp["fault_type"] == "cppcrash"
+    assert parsed_cpp["error_name"] == "Signal:SIGSEGV(SEGV_MAPERR)"
+    assert "#00 pc 0000000000012345" in parsed_cpp["stacktrace"]
+    assert normalize_stack_frame("at foo (entry|pkg|1.0.0|src/main/ets/A.ts:12:3)") == "at foo (entry|pkg|1.0.0|src/main/ets/A.ts:12:3)"
+    assert is_actual_frame("at foo (entry/A.ets:1:1)")
+    assert is_actual_frame("#00 pc 00012345 /data/local/libfoo.so")
+    assert not is_actual_frame("Caused by: TypeError")
 
 
-def test_appkit_hilog_strict_exit_marker_closure_and_session_collection() -> None:
-    fatal_lines = [
-        "11-28 15:42:33.829 12419 12419 E C01317/com.demo/AppKit: com.demo is about to exit due to RuntimeError",
-        "11-28 15:42:33.829 12419 12419 E C01317/com.demo/AppKit: Error name:TypeError",
-        "11-28 15:42:33.829 12419 12419 E C01317/com.demo/AppKit: Error message:boom",
-        "11-28 15:42:33.829 12419 12419 E C01317/com.demo/AppKit: Stacktrace:",
-        "11-28 15:42:33.829 12419 12419 E C01317/com.demo/AppKit:     at crashFn entry (entry/src/main/ets/A.ets:11:13)",
-        "11-28 15:42:33.829 12419 12419 E C01317/com.demo/AppKit: HybridStack:",
-    ]
-    # Handled error without exit marker is ignored
-    assert parse_appkit_hilog_crashes("\n".join(fatal_lines[1:]), "com.demo") == {}
+def test_appkit_hilog_strict_exit_marker_closure_and_session_collection():
+    raw_hilog = "\n".join(
+        [
+            "12-01 10:00:01.100  111  111 E C01300/com.example.demo/AppKit: com.example.demo is about to exit due to TypeError",
+            "12-01 10:00:01.101  111  111 E C01300/com.example.demo/AppKit: Error name:TypeError",
+            "12-01 10:00:01.102  111  111 E C01300/com.example.demo/AppKit: Error message:boom",
+            "12-01 10:00:01.103  111  111 E C01300/com.example.demo/AppKit: Stacktrace:",
+            "12-01 10:00:01.104  111  111 E C01300/com.example.demo/AppKit:     at run (entry/src/main/ets/pages/Index.ets:9:2)",
+            "12-01 10:00:01.105  111  111 E C01300/com.example.demo/AppKit: HybridStack:",
+            "12-01 10:00:02.100  222  222 E C01300/com.example.demo/AppKit: com.example.demo is about to exit due to Error",
+        ]
+    )
+    closed_only = parse_appkit_hilog_crashes(raw_hilog, "com.example.demo", include_pending_headers=False)
+    assert len(closed_only) == 1
+    with_pending = parse_appkit_hilog_crashes(raw_hilog, "com.example.demo", include_pending_headers=True)
+    assert len(with_pending) == 2
 
-    class _MockTestDevice(HarmonyTestDevice):
-        def __init__(self):
-            super().__init__(target="mock:0", hdc_bin="hdc")
-            self.hilog_out = ""
+    k0, v0 = next(iter(closed_only.items()))
+    ver_ok: FaultEvidenceResult = verify_fault_evidence(k0, v0, "com.example.demo")
+    assert ver_ok.valid
+    assert ver_ok.closed
 
-        def shell(self, shell_cmd: str, timeout: float = 30.0, allow_retry: bool = True) -> tuple[int, str]:
-            if "__APE_NO_FAULTDIR__" in shell_cmd:
-                return 0, "__APE_NO_FAULTDIR__\n"
-            if "hilog -x -L E -T AppKit" in shell_cmd:
-                return 0, self.hilog_out
-            return 0, ""
+    dev = _FakeFaultDevice(
+        {
+            "faultlog": ShellResult(
+                0,
+                f"__DIR__|faultlogger|{FAULTLOG_DIR}\n"
+                "jscrash-com.example.demo-20010010-20261201100001\n"
+                "jscrash-com.other.app-20010099-20261201095959\n"
+                f"__DIR__|temp|{FAULTLOG_TEMP_DIR}\n"
+                "__MATCH__|cppcrash-555-1700000\n"
+                "__FOREIGN__|cppcrash-666-1700000\n",
+            ),
+            "hilog -x": ShellResult(0, raw_hilog),
+            "jscrash-com.example.demo-20010010-20261201100001": ShellResult(
+                0,
+                "Module name:com.example.demo\nPid:111\nTimestamp:2026-12-01 10:00:01\n"
+                "Error name:TypeError\nStacktrace:\n    at f (a.ets:1:1)\nHiLog:\n",
+            ),
+            "cppcrash-555-1700000": ShellResult(
+                0,
+                "Module name:com.example.demo\nPid:555\nReason:Signal:SIGABRT\n"
+                "Fault thread info:\n#00 pc 00001234 /lib/libx.so\nRegisters:\n",
+            ),
+        },
+        faultlog_dirs=(FAULTLOG_DIR, FAULTLOG_TEMP_DIR),
+    )
+    kit = HarmonyKitDevice(dev)
+    snap = kit.list_crashes("com.example.demo")
+    assert snap.records == (
+        "jscrash-com.example.demo-20010010-20261201100001",
+        "cppcrash-555-1700000",
+        k0,
+    )
+    assert "jscrash-com.other.app-20010099-20261201095959" in snap.foreign_records
+    assert "cppcrash-666-1700000" in snap.foreign_records
 
-    dev = _MockTestDevice()
-    # Pre-run marker-only header is baselined
-    dev.hilog_out = fatal_lines[0]
-    known = set(dev.list_fatal_faultlogs("com.demo", strict=True))
-    assert len(known) == 1
-    dev.hilog_out = "\n".join(fatal_lines)
-    assert dev.collect_new_crashes("com.demo", known, wait_s=0.1) == []
-
-    # Fresh crash confirms once closed & stable
-    fresh = [ln.replace("12419", "12999").replace("15:42:33.829", "15:43:00.100") for ln in fatal_lines]
-    dev.hilog_out = "\n".join(fresh)
-    crashes = dev.collect_new_crashes("com.demo", known, wait_s=1.0)
-    assert len(crashes) == 1
-    assert crashes[0].stack_confirmed is True
-    assert crashes[0].fault_type == "jscrash"
-    assert is_hilog_block_closed(crashes[0].raw) is True
+    collected = kit.collect_new_crashes("com.example.demo", set())
+    assert len(collected) == 3
+    assert all(isinstance(c, CrashInfo) for c in collected)
+    collected_again = kit.collect_new_crashes(
+        "com.example.demo",
+        {c.faultlog for c in collected},
+    )
+    assert collected_again == []
