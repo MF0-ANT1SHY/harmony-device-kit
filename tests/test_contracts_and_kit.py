@@ -86,8 +86,8 @@ class _ContractMockDevice:
             return ShellResult(0, "__HDK_READY__")
         if "bm dump -a" in command:
             return ShellResult(0, "com.example.app\noh.test\n")
-        if "date '+%Y-%m-%d %H:%M:%S'" in command:
-            return ShellResult(0, "2026-12-01 18:30:00\n")
+        if "date '+%Y-%m-%d %H:%M:%S" in command:
+            return ShellResult(0, "2026-12-01 18:30:00 +0800\n")
         if "bm dump -n" in command:
             return ShellResult(
                 0,

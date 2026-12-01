@@ -404,7 +404,7 @@ class HarmonyKitDevice:
     def device_clock(self) -> datetime:
         self._require_cap(CapabilityName.APP_LIFECYCLE, "device_clock")
         res = self._shell(
-            "date '+%Y-%m-%d %H:%M:%S'",
+            "date '+%Y-%m-%d %H:%M:%S %z'",
             operation="device_clock",
             timeout_s=10.0,
         )
@@ -417,9 +417,15 @@ class HarmonyKitDevice:
             )
         for line in res.output.splitlines():
             s = line.strip()
-            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f"):
+            for fmt in (
+                "%Y-%m-%d %H:%M:%S %z",
+                "%Y-%m-%d %H:%M:%S.%f %z",
+                "%Y-%m-%d %H:%M:%S",
+                "%Y-%m-%d %H:%M:%S.%f",
+            ):
                 try:
-                    return datetime.strptime(s, fmt)
+                    dt = datetime.strptime(s, fmt)
+                    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
                 except ValueError:
                     continue
         raise OperationFailedError("device_clock", f"unparseable date output: {res.output!r}", output=res.output)
