@@ -1,0 +1,76 @@
+from typing import Protocol
+from pathlib import Path
+from uuid import uuid4
+
+from .errors import PreconditionError
+from .inputs import _build_ui_input_command, intent_command
+from .models import InputAction, InputKind, IntentCommandSpec
+from .transport import (
+    DeviceCapabilities, DeviceFeature, InstallResult, ManagedDevice, ShellResult,
+    require_non_empty,
+)
+
+
+class SemanticDevice(Protocol):
+    def capabilities(self) -> DeviceCapabilities: ...
+    def install_package(self, path: Path, *, timeout_s: float=300.0) -> InstallResult: ...
+    def uninstall_package(self, bundle: str) -> ShellResult: ...
+    def start_ability(self, bundle: str, ability: str, module: str='') -> ShellResult: ...
+    def force_stop(self, bundle: str) -> ShellResult: ...
+    def clear_app_data(self, bundle: str) -> ShellResult: ...
+    def dispatch_intent(self, spec: IntentCommandSpec) -> ShellResult: ...
+    def perform_input(self, action: InputAction) -> ShellResult: ...
+    def dump_layout(self) -> ShellResult: ...
+    def capture_screenshot(self, path: Path | None=None) -> bytes: ...
+    def read_hilog(self, max_lines: int=0) -> ShellResult: ...
+    def list_crash_files(self) -> ShellResult: ...
+    def read_crash_file(self, name: str) -> ShellResult: ...
+    def dump_bundle(self, bundle: str) -> ShellResult: ...
+    def list_processes(self) -> ShellResult: ...
+    def dump_windows(self) -> ShellResult: ...
+    def dump_common_events(self) -> ShellResult: ...
+    def push_file(self, path: Path, remote: str, *, timeout_s: float=120.0) -> None: ...
+    def pull_file(self, remote: str, path: Path, *, timeout_s: float=120.0) -> None: ...
+    def bind_reverse_port(self, device_port: int, host_port: int) -> bool: ...
+    def wake_and_unlock(self) -> ShellResult: ...
+    def device_clock(self) -> ShellResult: ...
+
+
+from dataclasses import dataclass
+from typing import TypeVar
+
+from .models import CrashRecord, Parser
+
+
+@dataclass(frozen=True)
+class Target:
+    bundle_name: str
+    ability_name: str = ""
+    module_name: str = ""
+
+
+@dataclass(frozen=True)
+class Budget:
+    duration_s: float
+    max_steps: int
+
+
+@dataclass(frozen=True)
+class CrashReport:
+    record: CrashRecord
+    artifact: Path | None = None
+
+
+@dataclass(frozen=True)
+class RunResult:
+    steps: int
+    crashes: tuple[CrashReport, ...] = ()
+    artifacts: tuple[Path, ...] = ()
+
+
+Extensions = TypeVar("Extensions", contravariant=True)
+
+
+class Tool(Protocol[Extensions]):
+    def run(self, device: SemanticDevice, parsers: Parser, target: Target,
+            budget: Budget, out_dir: Path, extensions: Extensions) -> RunResult: ...
