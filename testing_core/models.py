@@ -25,14 +25,10 @@ class InputAction:
     x2: int = 0
     y2: int = 0
     velocity: int = 800
-    duration_ms: int = 0
     key: str = ""
     text: str = ""
     clear: bool = True
-    fast_text: bool = False
     raw_events: tuple[dict, ...] = ()
-    screen_width: int = 0
-    screen_height: int = 0
 
 
 @dataclass(frozen=True)
@@ -157,6 +153,7 @@ class CommonEventList:
 class Parser(Protocol):
     def layout(self, raw: str) -> LayoutTree: ...
     def crash(self, raw: str) -> CrashRecord | None: ...
+    def native_crashes(self, raw: str) -> tuple[CrashRecord, ...]: ...
     def bundle(self, raw: str) -> BundleInfo | None: ...
     def processes(self, raw: str, bundle_name: str) -> ProcessInfo: ...
     def counters(self, raw: str) -> ProcessCounters: ...

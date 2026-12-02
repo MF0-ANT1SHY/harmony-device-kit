@@ -16,3 +16,6 @@ include = ["testing_core*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+testing_core = ["py.typed"]

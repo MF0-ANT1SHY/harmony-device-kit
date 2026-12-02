@@ -27,15 +27,21 @@ class Device:
         return self._transport.install(path, timeout_s=timeout_s)
 
     def uninstall_package(self, bundle: str) -> ShellResult:
+        self.capabilities().require(DeviceFeature.INSTALL_PACKAGE, "uninstall_package")
+        require_non_empty(bundle, "bundle", "uninstall_package")
         return self.shell(shlex.join(["bm", "uninstall", "-n", bundle]))
 
     def start_ability(self, bundle: str, ability: str, module: str = "") -> ShellResult:
+        require_non_empty(bundle, "bundle", "start_ability")
+        require_non_empty(ability, "ability", "start_ability")
         return self.dispatch_intent(IntentCommandSpec("ability", bundle, ability, module))
 
     def force_stop(self, bundle: str) -> ShellResult:
+        require_non_empty(bundle, "bundle", "force_stop")
         return self.shell(shlex.join(["aa", "force-stop", bundle]))
 
     def clear_app_data(self, bundle: str) -> ShellResult:
+        require_non_empty(bundle, "bundle", "clear_app_data")
         return self.shell(shlex.join(["bm", "clean", "-n", bundle, "-d"]))
 
     def dispatch_intent(self, spec: IntentCommandSpec) -> ShellResult:
@@ -73,6 +79,7 @@ class Device:
         return self.shell(shlex.join(["cat", "/data/log/faultlog/faultlogger/" + name]))
 
     def dump_bundle(self, bundle: str) -> ShellResult:
+        require_non_empty(bundle, "bundle", "dump_bundle")
         return self.shell(shlex.join(["bm", "dump", "-n", bundle]))
 
     def list_processes(self) -> ShellResult:

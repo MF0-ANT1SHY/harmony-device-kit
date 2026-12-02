@@ -1,14 +1,9 @@
-from typing import Protocol
+from dataclasses import dataclass
 from pathlib import Path
-from uuid import uuid4
+from typing import Protocol, TypeVar
 
-from .errors import PreconditionError
-from .inputs import _build_ui_input_command, intent_command
-from .models import InputAction, InputKind, IntentCommandSpec
-from .transport import (
-    DeviceCapabilities, DeviceFeature, InstallResult, ManagedDevice, ShellResult,
-    require_non_empty,
-)
+from .models import CrashRecord, InputAction, IntentCommandSpec, Parser
+from .transport import DeviceCapabilities, InstallResult, ShellResult
 
 
 class SemanticDevice(Protocol):
@@ -34,12 +29,6 @@ class SemanticDevice(Protocol):
     def bind_reverse_port(self, device_port: int, host_port: int) -> bool: ...
     def wake_and_unlock(self) -> ShellResult: ...
     def device_clock(self) -> ShellResult: ...
-
-
-from dataclasses import dataclass
-from typing import TypeVar
-
-from .models import CrashRecord, Parser
 
 
 @dataclass(frozen=True)
