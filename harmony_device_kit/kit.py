@@ -1290,20 +1290,14 @@ class HarmonyKitDevice:
 
         out: list[CrashInfo] = []
         for rec_id in candidates:
-            try:
-                raw = self.read_crash_report(rec_id, baseline=baseline)
-            except OperationFailedError:
-                continue
+            raw = self.read_crash_report(rec_id, baseline=baseline)
             ver = verify_fault_evidence(rec_id, raw, bundle_name)
             while not ver.valid and ver.reason in ("unclosed_hilog_block", "missing_stack") and time.monotonic() < deadline:
                 time.sleep(min(0.25, max(0.01, deadline - time.monotonic())))
                 self._hilog_cache.pop(rec_id, None)
                 if rec_id.startswith("hilog-jscrash-"):
                     self.list_crashes(bundle_name, baseline=baseline, include_pending=finalize_pending)
-                try:
-                    raw = self.read_crash_report(rec_id, baseline=baseline)
-                except OperationFailedError:
-                    break
+                raw = self.read_crash_report(rec_id, baseline=baseline)
                 ver = verify_fault_evidence(rec_id, raw, bundle_name)
 
             if not ver.valid:

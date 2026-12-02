@@ -17,6 +17,11 @@ IME_BUNDLES: frozenset[str] = frozenset({
     "com.ohos.inputmethod",
 })
 
+SYSTEM_CHROME_BUNDLES: frozenset[str] = frozenset({
+    "com.ohos.sceneboard",
+    "com.ohos.systemui",
+})
+
 SYSTEM_DIALOG_BUNDLES: frozenset[str] = frozenset({
     "com.ohos.permissionmanager",
     "com.huawei.hmos.permissionmanager",
@@ -215,6 +220,10 @@ def is_lockscreen_bundle(bundle: str) -> bool:
 
 def is_ime_bundle(bundle: str) -> bool:
     return bundle in IME_BUNDLES
+
+
+def is_system_chrome_bundle(bundle: str) -> bool:
+    return bundle in SYSTEM_CHROME_BUNDLES
 
 
 def layout_contains_bundle(layout: Optional[dict], target_bundle: str) -> bool:
