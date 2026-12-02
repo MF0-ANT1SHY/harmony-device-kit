@@ -770,7 +770,7 @@ class HarmonyKitDevice:
             pids=tuple(r[0] for r in rows),
         )
 
-    def wait_app_ready(self, bundle_name: str, timeout_s: float = 15.0) -> bool:
+    def wait_app_ready(self, bundle_name: str, timeout_s: float = 30.0) -> bool:
         self._require_cap(CapabilityName.APP_LIFECYCLE, "wait_app_ready")
         require_non_empty(bundle_name, "bundle_name", "wait_app_ready")
         require_positive_timeout(timeout_s, "wait_app_ready")
@@ -1126,11 +1126,18 @@ class HarmonyKitDevice:
                 qd = shlex.quote(fdir)
                 is_temp = fdir.rstrip("/") == FAULTLOG_TEMP_DIR
                 if is_temp:
+                    skip_names = sorted(base_set | self._known_foreign_temp)
+                    if skip_names and len(skip_names) <= 200:
+                        case_pat = "|".join(shlex.quote(n) for n in skip_names)
+                        skip_clause = f'case "$bn" in {case_pat}) echo "__FOREIGN__|$bn"; continue ;; esac; '
+                    else:
+                        skip_clause = ""
                     script_parts.append(
                         f'if [ -d {qd} ]; then echo "__DIR__|temp|{fdir}"; '
                         f'for f in {qd}/*; do [ -f "$f" ] || continue; '
                         f'bn=${{f##*/}}; '
-                        f'if grep -l -F -- {qbundle} "$f" >/dev/null 2>&1; then echo "__MATCH__|$bn"; '
+                        f'{skip_clause}'
+                        f'if head -n 40 "$f" 2>/dev/null | grep -q -F -- {qbundle}; then echo "__MATCH__|$bn"; '
                         f'else echo "__FOREIGN__|$bn"; fi; '
                         f'done; else echo "__MISSING__|{fdir}"; fi'
                     )
@@ -1283,14 +1290,20 @@ class HarmonyKitDevice:
 
         out: list[CrashInfo] = []
         for rec_id in candidates:
-            raw = self.read_crash_report(rec_id, baseline=baseline)
+            try:
+                raw = self.read_crash_report(rec_id, baseline=baseline)
+            except OperationFailedError:
+                continue
             ver = verify_fault_evidence(rec_id, raw, bundle_name)
             while not ver.valid and ver.reason in ("unclosed_hilog_block", "missing_stack") and time.monotonic() < deadline:
                 time.sleep(min(0.25, max(0.01, deadline - time.monotonic())))
                 self._hilog_cache.pop(rec_id, None)
                 if rec_id.startswith("hilog-jscrash-"):
                     self.list_crashes(bundle_name, baseline=baseline, include_pending=finalize_pending)
-                raw = self.read_crash_report(rec_id, baseline=baseline)
+                try:
+                    raw = self.read_crash_report(rec_id, baseline=baseline)
+                except OperationFailedError:
+                    break
                 ver = verify_fault_evidence(rec_id, raw, bundle_name)
 
             if not ver.valid:

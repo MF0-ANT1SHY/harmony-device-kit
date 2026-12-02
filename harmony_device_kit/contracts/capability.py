@@ -64,16 +64,16 @@ class SlotConcurrency(str, Enum):
 
 @dataclass(frozen=True)
 class CapabilityTimeouts:
-    ready_s: float = 15.0
+    ready_s: float = 30.0
     install_s: float = 300.0
     launch_s: float = 45.0
     clean_s: float = 25.0
-    observe_s: float = 30.0
+    observe_s: float = 60.0
     input_s: float = 15.0
     crash_wait_s: float = 4.0
     screenshot_s: float = 30.0
     transfer_s: float = 120.0
-    utility_s: float = 30.0
+    utility_s: float = 60.0
 
 
 @dataclass(frozen=True)

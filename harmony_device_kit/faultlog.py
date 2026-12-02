@@ -153,7 +153,11 @@ def parse_faultlog(text: str, filename: str = "") -> dict:
     explicit_type = (
         "cppcrash"
         if filename.startswith("cppcrash")
-        else ("jscrash" if filename.startswith(("jscrash", "hilog-jscrash")) else None)
+        else (
+            "appfreeze"
+            if filename.startswith("appfreeze")
+            else ("jscrash" if filename.startswith(("jscrash", "hilog-jscrash")) else None)
+        )
     )
     out = {
         "fault_type": explicit_type or "jscrash",
