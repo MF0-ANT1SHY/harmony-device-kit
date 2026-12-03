@@ -1,0 +1,1 @@
+1796293847.971   124  1048 I C02d11/Faultlogger_Base: AddFaultLog: Start saving Faultlog of Process:6727, Name:com.github.next.pokedex, Reason:Signal:SIGABRT(SI_USER)@0x0000000000001ad7 from:6871:0

@@ -1,0 +1,8 @@
+07-18 20:29:51.579  3766  3766 E C01317/AppKit: com.example.tstest is about to exit due to RuntimeError
+07-18 20:29:51.579  3766  3766 E C01317/AppKit: Error type:SyntaxError
+07-18 20:29:51.579  3766  3766 E C01317/AppKit: Error name:SyntaxError
+07-18 20:29:51.579  3766  3766 E C01317/AppKit: Error message:Unexpected Text in JSON: Empty Text
+07-18 20:29:51.579  3766  3766 E C01317/AppKit: Stacktrace:
+07-18 20:29:51.579  3766  3766 E C01317/AppKit: Cannot get SourceMap info, dump raw stack:
+07-18 20:29:51.579  3766  3766 E C01317/AppKit:     at anonymous (entry|entry|1.0.0|src/main/ets/pages/Index.ts:67:38)
+07-18 20:29:51.580  3766  3766 W C01317/AppKit: [main_thread.cpp:2029]hisysevent write result=0, send event [FRAMEWORK,PROCESS_KILL], pid=3766, processName=com.example.tstest, msg=Kill Reason:Js Error, foreground=1, isUncatchable=0
