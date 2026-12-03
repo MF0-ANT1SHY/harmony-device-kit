@@ -59,6 +59,11 @@ def _chunk_text(text: str, size: int = 40) -> list[str]:
     return [text[i : i + size] for i in range(0, len(text), size)]
 
 
+def key_tokens(key: str) -> list[str]:
+    value = require_non_empty(key, "key", "perform_input")
+    return [_KEY_ALIASES.get(token.lower(), token) for token in value.split()]
+
+
 def _build_ui_input_command(action: InputAction) -> str:
     k = action.kind
     if k == InputKind.CLICK:
@@ -74,12 +79,7 @@ def _build_ui_input_command(action: InputAction) -> str:
     if k == InputKind.BACK:
         return "uitest uiInput keyEvent Back"
     if k == InputKind.KEY:
-        key_val = require_non_empty(action.key, "key", "perform_input")
-        tokens = [
-            shlex.quote(_KEY_ALIASES.get(tok.lower(), tok))
-            for tok in key_val.strip().split()
-        ]
-        return "uitest uiInput keyEvent " + " ".join(tokens)
+        return shlex.join(["uitest", "uiInput", "keyEvent", *key_tokens(action.key)])
     if k in (InputKind.TEXT, InputKind.CLEAR_AND_TEXT):
         parts: list[str] = []
         tx = int(action.x)
