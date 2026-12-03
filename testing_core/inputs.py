@@ -87,7 +87,7 @@ def _build_ui_input_command(action: InputAction) -> str:
         if k == InputKind.CLEAR_AND_TEXT or action.clear:
             if tx > 0 or ty > 0:
                 parts.append(f"uitest uiInput click {tx} {ty}")
-            parts.append("uitest uiInput keyEvent Combine 2072 2000")
+            parts.append("uitest uiInput keyEvent 2072 2000")
             parts.append("uitest uiInput keyEvent 2055")
         if action.text:
             for chunk in _chunk_text(action.text):

@@ -42,7 +42,7 @@ def test_device_input_text_mixed_case_ime_chunking():
     Device(fake).perform_input(InputAction(InputKind.CLEAR_AND_TEXT, x=300, y=500, text=text))
     cmd, = fake.commands
     assert "uitest uiInput click 300 500" in cmd
-    assert "uitest uiInput keyEvent Combine 2072 2000" in cmd
+    assert "uitest uiInput keyEvent 2072 2000" in cmd
     assert cmd.count("uitest uiInput inputText 300 500 ") == 2
     assert text[:40] in cmd and text[40:] in cmd
 
