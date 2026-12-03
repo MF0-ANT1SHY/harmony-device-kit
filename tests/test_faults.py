@@ -71,6 +71,16 @@ def test_live_faultlogger_half_timeout_is_not_a_crash():
     assert (event.kind, event.record.error_name) == ("appfreeze", "LIFECYCLE_TIMEOUT")
 
 
+def test_different_abort_messages_at_a_shared_runtime_site_are_not_merged():
+    raw = sample("cppcrash")
+    message = "LastFatalMessage:[LoadJSPandaFile] load hsp failed, hsp name:missing.map.kit"
+    first = fault_event(message + "\n" + raw)
+    other = fault_event(message.replace("missing.map.kit", "different.kit") + "\n" + raw)
+    result = crash_result([first, other], [])
+    assert result["unique_crashes"] == 2
+    assert "load hsp failed" in result["crashes"][0]["summary"]
+
+
 def test_prefilter_preserves_real_events_and_ignores_nonfatal_errors():
     from testing_core.faults import is_fault_line
 

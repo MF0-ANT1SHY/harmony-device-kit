@@ -20,6 +20,8 @@ class Fault:
     def signature(self):
         record = self.record
         cause = record.error_name + "|" + "|".join(record.stack_frames[:3] or [record.error_message])
+        if self.kind == "cppcrash" and record.stack_frames and record.error_message != record.error_name:
+            cause += "|" + record.error_message
         cause = re.sub(r"0x[0-9a-f]+|\b(?:pid|tid|uid|timestamp)[=: ]+\d+(?:\.\d+)?",
                        "#", cause, flags=re.I)
         return hashlib.sha256(cause.encode()).hexdigest()[:20]
@@ -69,6 +71,8 @@ def fault_event(raw, filename="", zone=None):
         if len(frames) == 3:
             break
     name = signal[0] if signal and kind == "cppcrash" else name or reason or kind
+    if kind == "cppcrash":
+        message = field(header, "LastFatalMessage") or message
     if kind == "appfreeze":
         frames = []  # thread snapshots vary while the same watchdog event is blocked
     stamp = 0.0
@@ -203,7 +207,8 @@ def crash_result(files, logs):
     unique = {}
     for e in instances:
         key = (e.record.bundle_name, e.kind, e.signature)
-        detail = e.record.top_frame or e.record.error_message
+        detail = (e.record.error_message if e.record.error_message != e.record.error_name
+                  else e.record.top_frame)
         summary = e.record.error_name
         if detail and detail != summary:
             summary += ": " + detail
