@@ -62,6 +62,15 @@ def test_force_stop_is_not_a_native_crash():
     assert (event.pid, event.kind, event.record.bundle_name) == ("4584", "cppcrash", "my.app")
 
 
+def test_live_faultlogger_half_timeout_is_not_a_crash():
+    line = ("1796295538.339   113   901 I C02d11/Faultlogger_Base: AddFaultLog: "
+            "Start saving Faultlog of Process:2314, Name:com.lxmusic.mobile, Reason:LIFECYCLE_HALF_TIMEOUT.")
+    assert not hilog_events(line)
+    assert not hilog_events(line.replace("LIFECYCLE_HALF_TIMEOUT", "THREAD_BLOCK_3S"))
+    event, = hilog_events(line.replace("LIFECYCLE_HALF_TIMEOUT", "LIFECYCLE_TIMEOUT"))
+    assert (event.kind, event.record.error_name) == ("appfreeze", "LIFECYCLE_TIMEOUT")
+
+
 def test_prefilter_preserves_real_events_and_ignores_nonfatal_errors():
     from testing_core.faults import is_fault_line
 

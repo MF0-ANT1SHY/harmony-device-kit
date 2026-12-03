@@ -132,9 +132,18 @@ def hilog_events(raw, since=0.0, pid_windows=()):
         if tag == "AppKit" and app_exit:
             bundle, kind, cause = owner(app_exit[1]), "jscrash", app_exit[2]
         elif tag == "Faultlogger_Base" and saved:
-            pid, bundle, cause = saved[1], owner(saved[2]), saved[3]
+            pid, bundle, cause = saved[1], owner(saved[2]), saved[3].removesuffix(".")
             sig = SIGNAL.search(cause)
-            kind = "cppcrash" if sig else "appfreeze" if FREEZE.search(cause) else "jscrash"
+            if sig:
+                kind = "cppcrash"
+            elif re.search(r"\b(?:\w*BLOCK_3S|LIFECYCLE_HALF_TIMEOUT(?:_WARNING)?|SERVICE_WARNING)\b", cause):
+                continue  # Hiview writes these warnings even if the app recovers.
+            elif FREEZE.search(cause):
+                kind = "appfreeze"
+            elif re.search(r"\b(?:\w*Error|\w*Exception|jscrash)\b", cause, re.I):
+                kind = "jscrash"
+            else:
+                continue  # This tag also publishes non-crash diagnostic records.
             cause = sig[0] if sig else cause
         elif tag == "APPSPAWN" and died and died[3] in _SIGNALS:
             bundle, pid, kind, cause = owner(died[1]), died[2], "cppcrash", _SIGNALS[died[3]]
