@@ -60,3 +60,13 @@ def test_force_stop_is_not_a_native_crash():
     assert not hilog_events(line + "9")
     event, = hilog_events(line + "6")
     assert (event.pid, event.kind, event.record.bundle_name) == ("4584", "cppcrash", "my.app")
+
+
+def test_prefilter_preserves_real_events_and_ignores_nonfatal_errors():
+    from testing_core.faults import is_fault_line
+
+    for fixture in ("appkit", "faultlogger"):
+        raw = sample(fixture)
+        filtered = "\n".join(line for line in raw.splitlines() if is_fault_line(line))
+        assert hilog_events(filtered) == hilog_events(raw)
+    assert not is_fault_line("1796293847.971 10 10 E C01/Other: my.app missed a frame")

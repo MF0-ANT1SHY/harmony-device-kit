@@ -20,7 +20,8 @@ class Fault:
     def signature(self):
         record = self.record
         cause = record.error_name + "|" + "|".join(record.stack_frames[:3] or [record.error_message])
-        cause = re.sub(r"0x[0-9a-fA-F]+|\b(?:pid|tid)[=: ]+\d+", "#", cause)
+        cause = re.sub(r"0x[0-9a-f]+|\b(?:pid|tid|uid|timestamp)[=: ]+\d+(?:\.\d+)?",
+                       "#", cause, flags=re.I)
         return hashlib.sha256(cause.encode()).hexdigest()[:20]
 
 
@@ -95,6 +96,20 @@ _PROCESS_EXIT = re.compile(r"(?:^|\])([\w.]+(?::[\w.]+)?) with pid (\d+) exit wi
 _SIGNALS = {"4": "SIGILL", "5": "SIGTRAP", "6": "SIGABRT", "7": "SIGBUS", "8": "SIGFPE",
             "11": "SIGSEGV", "31": "SIGSYS"}
 _FATAL = re.compile(r"Fatal signal|Signal:SIG|uncaught (?:exception|\w*Error)|Fatal (?:JS|ArkTS|exception)|assertion .+ failed", re.I)
+
+
+def is_fault_line(line):
+    """Retain event markers and stack continuations, not an hour of ordinary app errors."""
+    m = _LINE.match(line)
+    if not m:
+        return False
+    tag, body = m["source"].split("/")[-1], m["body"]
+    if tag == "AppKit" and (body.startswith(("Error name:", "Error message:", "at "))
+                            or _EXIT.fullmatch(body)):
+        return True
+    return bool((tag == "APPSPAWN" and _PROCESS_EXIT.search(body))
+                or (tag == "Faultlogger_Base" and _SAVED.search(body))
+                or (m["level"] in "EF" and _FATAL.search(body)))
 
 
 def hilog_events(raw, since=0.0, pid_windows=()):
@@ -179,6 +194,9 @@ def crash_result(files, logs):
     unique = {}
     for e in instances:
         key = (e.record.bundle_name, e.kind, e.signature)
-        unique.setdefault(key, dict(type=e.kind, signature=e.signature, file=e.file,
-                                    summary=f"{e.record.error_name}: {e.record.top_frame or e.record.error_message}"[:240]))
+        detail = e.record.top_frame or e.record.error_message
+        summary = e.record.error_name
+        if detail and detail != summary:
+            summary += ": " + detail
+        unique.setdefault(key, dict(type=e.kind, signature=e.signature, file=e.file, summary=summary[:240]))
     return dict(crash_count=len(instances), unique_crashes=len(unique), crashes=list(unique.values()))
