@@ -12,7 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- 
+
 Device info:MatePad Pro
 Build info:OpenHarmony 3.2.6.1
 Module name:com.example.jsinject
@@ -23,7 +23,7 @@ Lifetime: 0.000000s
 Js-Engine: ark
 page: pages/index/index.js
 Error message: temp is not defined
-SourceCode: 
+SourceCode:
     this.printContent = "注入JS Crash异常";
 ^
 Stacktrace:
